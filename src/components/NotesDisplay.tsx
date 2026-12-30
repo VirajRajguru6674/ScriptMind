@@ -1,18 +1,20 @@
 import {
-  Copy, Download, Loader2, Printer, ChevronLeft, ChevronRight,
-  MessageSquare, FileText, Sparkles, List, Key,
-  BrainCircuit, ArrowLeft, CheckCircle2, XCircle, Network
+  Loader2, ChevronLeft, ChevronRight,
+  MessageSquare, FileText, Layers, List, Key,
+  BrainCircuit, ArrowLeft, CheckCircle2, XCircle, Network, HelpCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from "react-markdown";
-import { useState, useRef, useEffect, useImperativeHandle, forwardRef } from "react";
+import { useState, useRef, useEffect, useImperativeHandle, forwardRef, useCallback } from "react";
 import { ChatInterface } from "./ChatInterface";
 import { Flashcard } from "./Flashcard";
 import { Mermaid } from "./Mermaid";
 import { GenerationLoader } from "./GenerationLoader";
+import { NotesActionSpinner } from "./NotesActionSpinner";
 import API_BASE_URL from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { StretchTabs, StretchTabPanel } from "@/components/ui/stretch-tabs";
 
 interface NotesDisplayProps {
   notes: string;
@@ -30,14 +32,234 @@ export type NotesDisplayHandle = {
 
 type ToolType = 'flashcards' | 'quiz' | 'summary' | 'key_terms' | 'eli5' | 'mind_map' | null;
 
+const studyTools: { type: Exclude<ToolType, null>; icon: typeof FileText; title: string; desc: string; tag: string }[] = [
+  { type: 'flashcards', icon: Layers, title: 'Flashcards', desc: '10 interactive Q&A cards for active recall and retention.', tag: 'DECK' },
+  { type: 'quiz', icon: HelpCircle, title: 'Quiz Me', desc: '10 multiple-choice questions to check comprehension.', tag: 'TEST' },
+  { type: 'summary', icon: List, title: 'Summary', desc: 'Concise bullet breakdown of the main arguments.', tag: 'BRIEF' },
+  { type: 'key_terms', icon: Key, title: 'Key Terms', desc: 'Essential vocabulary and concepts defined clearly.', tag: 'GLOSSARY' },
+  { type: 'eli5', icon: BrainCircuit, title: 'Explain Simply', desc: 'Core ideas rewritten in plain, jargon-free language.', tag: 'SIMPLE' },
+  { type: 'mind_map', icon: Network, title: 'Mind Map', desc: 'Structured diagram linking major topics together.', tag: 'DIAGRAM' },
+];
+
+const mdComponents = {
+  h1: ({ children }: any) => (
+    <h1 className="text-xl font-bold tracking-[-0.025em] leading-snug text-foreground pb-3 mb-4 border-b border-border">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }: any) => (
+    <h2 className="text-[15px] font-semibold tracking-[-0.015em] leading-snug text-foreground mt-6 mb-2.5">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }: any) => (
+    <h3 className="text-[13.5px] font-semibold text-foreground mt-4 mb-1.5">
+      {children}
+    </h3>
+  ),
+  p: ({ children }: any) => (
+    <p className="text-[13.5px] leading-[1.68] text-foreground/85 my-2">
+      {children}
+    </p>
+  ),
+  ul: ({ children }: any) => (
+    <ul className="list-disc pl-5 my-2 space-y-1.5 text-[13.5px] leading-[1.62] text-foreground/85 marker:text-primary/75">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }: any) => (
+    <ol className="list-decimal pl-5 my-2 space-y-1.5 text-[13.5px] leading-[1.62] text-foreground/85 marker:text-muted-foreground marker:font-mono marker:text-xs">
+      {children}
+    </ol>
+  ),
+  li: ({ children }: any) => <li className="pl-0.5">{children}</li>,
+  strong: ({ children }: any) => (
+    <strong className="font-semibold text-foreground">{children}</strong>
+  ),
+  blockquote: ({ children }: any) => (
+    <blockquote className="border-l-2 border-primary/60 pl-3.5 pr-3 py-2 my-3 bg-muted/45 rounded-r-lg text-[13px] text-muted-foreground leading-relaxed">
+      {children}
+    </blockquote>
+  ),
+  hr: () => <hr className="my-5 border-border" />,
+  a: ({ href, children }: any) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-4 decoration-primary/40 hover:decoration-primary"
+    >
+      {children}
+    </a>
+  ),
+  code: ({ inline, className, children }: any) =>
+    inline || !className ? (
+      <code className="px-1.5 py-0.5 rounded bg-muted border border-border text-[12px] font-mono text-foreground">
+        {children}
+      </code>
+    ) : (
+      <code className={cn("font-mono text-xs", className)}>{children}</code>
+    ),
+  pre: ({ children }: any) => (
+    <pre className="p-3.5 rounded-lg bg-muted/70 border border-border overflow-x-auto my-3 text-xs leading-relaxed">
+      {children}
+    </pre>
+  ),
+};
+
+function renderInlineMd(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={i} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code
+          key={i}
+          className="px-1 py-0.5 rounded bg-muted border border-border text-[11.5px] font-mono text-foreground"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
+// Render markdown cleanly, converting GFM pipe tables (even single-line squashed ones) into styled tables
+function renderFormattedNotes(raw: string) {
+  const normalized = (raw || "").replace(/\|\s+\|(?=(?:[^|\n]*\|))/g, "|\n|");
+  const lines = normalized.split("\n");
+  const blocks: Array<{ type: "md"; content: string } | { type: "table"; headers: string[]; rows: string[][] }> = [];
+
+  let i = 0;
+  let mdBuffer: string[] = [];
+
+  const flushMd = () => {
+    if (mdBuffer.length) {
+      blocks.push({ type: "md", content: mdBuffer.join("\n") });
+      mdBuffer = [];
+    }
+  };
+
+  const splitRow = (line: string) =>
+    line
+      .trim()
+      .replace(/^\|/, "")
+      .replace(/\|$/, "")
+      .split("|")
+      .map((cell) => cell.trim());
+
+  const isSeparator = (line: string) =>
+    /^\|?[\s:-]+(\|[\s:-]+)+\|?$/.test(line.trim());
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const next = lines[i + 1];
+    if (
+      line.trim().includes("|") &&
+      next !== undefined &&
+      isSeparator(next)
+    ) {
+      flushMd();
+      const headers = splitRow(line);
+      i += 2;
+      const rows: string[][] = [];
+      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      blocks.push({ type: "table", headers, rows });
+      continue;
+    }
+    mdBuffer.push(line);
+    i++;
+  }
+  flushMd();
+
+  return blocks.map((block, idx) => {
+    if (block.type === "table") {
+      return (
+        <div key={idx} className="my-4 overflow-x-auto rounded-lg border border-border">
+          <table className="w-full text-left border-collapse text-[13px]">
+            <thead className="bg-muted/60 border-b border-border">
+              <tr>
+                {block.headers.map((h, hIdx) => (
+                  <th
+                    key={hIdx}
+                    className="px-3.5 py-2 text-[11px] font-mono uppercase tracking-wider font-semibold text-muted-foreground"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border bg-card">
+              {block.rows.map((row, rIdx) => (
+                <tr key={rIdx} className="hover:bg-muted/30 transition-colors">
+                  {row.map((cell, cIdx) => (
+                    <td key={cIdx} className="px-3.5 py-2 text-foreground/85 leading-snug">
+                      {renderInlineMd(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <ReactMarkdown key={idx} components={mdComponents}>
+        {block.content}
+      </ReactMarkdown>
+    );
+  });
+}
+
 export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(function NotesDisplay({ notes, isLoading, videoTitle }, ref) {
   const { toast } = useToast();
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState<'notes' | 'chat' | 'tools'>('notes');
+  const [tabDir, setTabDir] = useState(1);
+  const switchTab = (next: 'notes' | 'chat' | 'tools') => {
+    const order = ['notes', 'chat', 'tools'];
+    setTabDir(order.indexOf(next) >= order.indexOf(activeTab) ? 1 : -1);
+    setActiveTab(next);
+  };
   const [pages, setPages] = useState<string[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // Tool State
+  // Keep loader visible until progress bar completes start -> 100%
+  const [showLoader, setShowLoader] = useState(isLoading);
+  const [isCompletingLoader, setIsCompletingLoader] = useState(false);
+
+  useEffect(() => {
+    if (isLoading) {
+      setShowLoader(true);
+      setIsCompletingLoader(false);
+    } else if (showLoader && notes) {
+      setIsCompletingLoader(true);
+    } else if (!notes) {
+      setShowLoader(false);
+      setIsCompletingLoader(false);
+    }
+  }, [isLoading, notes, showLoader]);
+
+  const handleLoaderComplete = useCallback(() => {
+    setIsCompletingLoader(false);
+    setShowLoader(false);
+  }, []);
+
   const [activeTool, setActiveTool] = useState<ToolType>(null);
   const [toolContent, setToolContent] = useState<any>(null);
   const [isLoadingTool, setIsLoadingTool] = useState(false);
@@ -75,7 +297,7 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
 
   const copyToClipboard = async () => {
     await navigator.clipboard.writeText(notes);
-    toast({ title: "Copied!", description: "Full notes copied to clipboard" });
+    toast({ title: "Copied", description: "Full notes copied to clipboard." });
   };
 
   const downloadAsTxt = () => {
@@ -88,7 +310,7 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast({ title: "Downloaded!", description: "Notes saved as text file" });
+    toast({ title: "Downloaded", description: "Notes saved as a text file." });
   };
 
   const printNotes = () => {
@@ -99,10 +321,10 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
           <head>
             <title>${videoTitle || 'Notes'}</title>
             <style>
-              body { font-family: system-ui, sans-serif; padding: 2rem; max-width: 800px; margin: 0 auto; }
-              h1, h2, h3 { color: #1a1a1a; }
-              p { line-height: 1.6; color: #333; }
-              pre { background: #f4f4f4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; }
+              body { font-family: system-ui, sans-serif; padding: 2rem; max-width: 800px; margin: 0 auto; color: #111; }
+              h1, h2, h3 { letter-spacing: -0.02em; }
+              p { line-height: 1.65; color: #333; }
+              pre { background: #f4f4f2; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; border: 1px solid #e5e5e0; }
             </style>
           </head>
           <body>
@@ -118,7 +340,7 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
   };
 
   const generateToolContent = async (type: ToolType) => {
-    if (!type) return;
+    if (!type || !notes) return;
     setActiveTool(type);
     setIsLoadingTool(true);
     setToolContent(null);
@@ -129,32 +351,32 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
 
     try {
       const token = localStorage.getItem("token");
-      const response = await fetch(`${API_BASE_URL}/tools`, {
+      const response = await fetch(`${API_BASE_URL}/generate-tool`, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           ...(token && { 'Authorization': `Bearer ${token}` })
         },
         body: JSON.stringify({
-          toolType: type,
-          notes: notes,
-          videoTitle: videoTitle || ''
+          type,
+          notes,
+          videoTitle
         })
       });
 
-      if (!response.ok) throw new Error('Failed to generate content');
-      const data = await response.json();
-      if (data.result) {
-        setToolContent(data.result);
-      } else {
-        throw new Error('No content generated');
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to generate tool content');
       }
-    } catch (error) {
-      console.error("Tool generation failed:", error);
+
+      const data = await response.json();
+      setToolContent(data.content);
+    } catch (error: any) {
+      console.error("Tool generation error:", error);
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Failed to generate content. Please try again.",
+        title: "Generation Failed",
+        description: error.message || "Could not generate study tool content."
       });
       setActiveTool(null);
     } finally {
@@ -181,9 +403,9 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
   const renderToolView = () => {
     if (isLoadingTool) {
       return (
-        <div className="flex flex-col items-center justify-center h-64 space-y-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">Generating content with AI...</p>
+        <div className="flex flex-col items-center justify-center h-64 space-y-3">
+          <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          <p className="text-xs font-medium text-muted-foreground">Generating study material...</p>
         </div>
       );
     }
@@ -194,28 +416,31 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
       case 'summary':
       case 'eli5':
         return (
-          <div className="prose prose-sm dark:prose-invert max-w-none p-6 animate-fade-in">
-            <ReactMarkdown>{toolContent}</ReactMarkdown>
+          <div className="p-5 sm:p-6 max-w-3xl">
+            {renderFormattedNotes(toolContent)}
           </div>
         );
 
       case 'key_terms':
         return (
-          <div className="grid gap-4 p-6 animate-fade-in">
+          <div className="grid sm:grid-cols-2 gap-3 p-6">
             {Array.isArray(toolContent) && toolContent.map((item: any, idx: number) => (
-              <div key={idx} className="bg-secondary/20 p-4 rounded-xl border border-border/50">
-                <h4 className="font-bold text-primary mb-1">{item.term}</h4>
-                <p className="text-sm text-muted-foreground">{item.definition}</p>
+              <div key={idx} className="bg-muted/45 p-4 rounded-lg border border-border space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-semibold text-sm text-foreground">{item.term}</h4>
+                  <span className="text-[10px] font-mono text-muted-foreground">#{String(idx + 1).padStart(2, '0')}</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">{item.definition}</p>
               </div>
             ))}
           </div>
         );
 
-      case 'flashcards':
+      case 'flashcards': {
         if (!Array.isArray(toolContent) || toolContent.length === 0) return null;
         const currentCard = toolContent[currentCardIndex];
         return (
-          <div className="p-6 space-y-6 animate-fade-in flex flex-col items-center">
+          <div className="p-6 space-y-6 flex flex-col items-center">
             <div className="w-full max-w-md">
               <Flashcard
                 key={currentCardIndex}
@@ -224,35 +449,35 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
                 back={currentCard.back}
               />
             </div>
-            
-            {/* Pagination Controls */}
-            <div className="flex items-center justify-between w-full max-w-md border-t border-border/40 pt-4">
+
+            <div className="flex items-center justify-between w-full max-w-md border-t border-border pt-4">
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setCurrentCardIndex(p => Math.max(0, p - 1))}
                 disabled={currentCardIndex === 0}
-                className="font-semibold text-xs rounded-xl"
+                className="font-medium text-xs rounded-lg"
               >
                 <ChevronLeft className="mr-1 h-4 w-4" /> Previous
               </Button>
-              <span className="text-xs font-bold text-muted-foreground/60">
-                Card {currentCardIndex + 1} of {toolContent.length}
+              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                {currentCardIndex + 1} / {toolContent.length}
               </span>
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setCurrentCardIndex(p => Math.min(toolContent.length - 1, p + 1))}
                 disabled={currentCardIndex === toolContent.length - 1}
-                className="font-semibold text-xs rounded-xl"
+                className="font-medium text-xs rounded-lg"
               >
                 Next <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </div>
           </div>
         );
+      }
 
-      case 'quiz':
+      case 'quiz': {
         if (!Array.isArray(toolContent) || toolContent.length === 0) return null;
 
         const correctCount = toolContent.filter((q: any, idx: number) => quizAnswers[idx] === q.correctIndex).length;
@@ -262,34 +487,44 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
 
         if (showQuizResults) {
           return (
-            <div className="p-6 space-y-6 animate-fade-in">
-              <div className="bg-secondary/20 border border-border/50 rounded-xl p-6 text-center animate-in zoom-in-95 duration-300">
-                <p className="text-xs text-muted-foreground uppercase tracking-widest font-bold mb-3">Your Result</p>
-                <div className="text-5xl font-black text-foreground tabular-nums tracking-tight mb-2">{scorePercentage}%</div>
-                <p className="text-lg font-medium text-foreground mb-1">You scored {correctCount} out of {totalCount}</p>
-                <p className="text-sm text-muted-foreground">
-                  {scorePercentage === 100 ? 'Perfect! You mastered this topic. 🏆' :
-                    scorePercentage >= 70 ? 'Great job! 👏' : 'Keep reviewing the notes! 💪'}
+            <div className="p-6 space-y-6">
+              <div className="bg-muted/45 border border-border rounded-xl p-6 text-center space-y-2">
+                <p className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">Score Summary</p>
+                <div className="text-5xl font-bold text-foreground tabular-nums tracking-tight">{scorePercentage}%</div>
+                <p className="text-sm font-medium text-foreground">
+                  {correctCount} of {totalCount} answered correctly
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {scorePercentage === 100 ? 'Complete mastery on this set.' :
+                    scorePercentage >= 70 ? 'Strong recall. Review missed items below.' : 'Worth another pass through the notes.'}
                 </p>
               </div>
 
-              {/* Review Section */}
-              <div className="space-y-6">
-                <h3 className="font-bold text-lg text-foreground border-b border-border/40 pb-2">Review Questions</h3>
+              <div className="space-y-3">
+                <h3 className="text-xs font-mono uppercase tracking-wider text-muted-foreground border-b border-border pb-2">
+                  Answer Review
+                </h3>
                 {toolContent.map((q: any, idx: number) => {
                   const isCorrect = quizAnswers[idx] === q.correctIndex;
                   return (
-                    <div key={idx} className={`p-4 rounded-xl border ${isCorrect ? 'bg-green-500/5 border-green-500/20' : 'bg-red-500/5 border-red-500/20'} space-y-2`}>
-                      <h4 className="font-medium text-sm text-foreground flex items-center gap-2">
+                    <div key={idx} className={cn(
+                      "p-4 rounded-lg border space-y-1.5",
+                      isCorrect
+                        ? "bg-emerald-500/5 border-emerald-500/25"
+                        : "bg-destructive/5 border-destructive/25"
+                    )}>
+                      <h4 className="font-semibold text-sm text-foreground flex items-start justify-between gap-2">
                         <span>{idx + 1}. {q.question}</span>
-                        {isCorrect ? <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" /> : <XCircle className="w-4 h-4 text-red-500 shrink-0" />}
+                        {isCorrect
+                          ? <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          : <XCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />}
                       </h4>
                       <p className="text-xs text-muted-foreground">
-                        Your Answer: <strong className={isCorrect ? 'text-green-500' : 'text-red-500'}>{q.options[quizAnswers[idx]]}</strong>
+                        Your answer: <strong className={isCorrect ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>{q.options[quizAnswers[idx]]}</strong>
                       </p>
                       {!isCorrect && (
                         <p className="text-xs text-muted-foreground">
-                          Correct Answer: <strong className="text-green-500">{q.options[q.correctIndex]}</strong>
+                          Correct: <strong className="text-emerald-600 dark:text-emerald-400">{q.options[q.correctIndex]}</strong>
                         </p>
                       )}
                     </div>
@@ -297,8 +532,12 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
                 })}
               </div>
 
-              <Button className="w-full" variant="secondary" onClick={() => { setQuizAnswers({}); setShowQuizResults(false); setCurrentQuizIndex(0); }}>
-                Take Quiz Again
+              <Button
+                className="w-full"
+                variant="outline"
+                onClick={() => { setQuizAnswers({}); setShowQuizResults(false); setCurrentQuizIndex(0); }}
+              >
+                Retake Quiz
               </Button>
             </div>
           );
@@ -307,93 +546,104 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
         const q = toolContent[currentQuizIndex];
 
         return (
-          <div className="p-6 space-y-6 animate-fade-in">
-            {/* Progress bar */}
+          <div className="p-6 space-y-6">
             <div className="space-y-2">
-              <div className="flex justify-between text-xs text-muted-foreground font-semibold">
-                <span>Question {currentQuizIndex + 1} of {totalCount}</span>
-                <span>{Math.round(((currentQuizIndex) / totalCount) * 100)}% Complete</span>
+              <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
+                <span>QUESTION {currentQuizIndex + 1} / {totalCount}</span>
+                <span className="tabular-nums">{Math.round(((currentQuizIndex) / totalCount) * 100)}%</span>
               </div>
-              <div className="w-full h-1.5 bg-secondary/50 rounded-full overflow-hidden">
-                <div 
+              <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div
                   className="h-full bg-primary transition-all duration-300"
-                  style={{ width: `${((currentQuizIndex) / totalCount) * 100}%` }}
+                  style={{ width: `${((currentQuizIndex + 1) / totalCount) * 100}%` }}
                 />
               </div>
             </div>
 
             <div className="space-y-4">
-              <h3 className="font-semibold text-xl text-foreground leading-snug">{currentQuizIndex + 1}. {q.question}</h3>
-              
+              <h3 className="font-semibold text-lg text-foreground leading-snug">{currentQuizIndex + 1}. {q.question}</h3>
+
               <div className="space-y-2">
                 {q.options.map((option: string, optIdx: number) => {
                   const isSelected = quizAnswers[currentQuizIndex] === optIdx;
-                  let btnClass = "w-full justify-start text-left h-auto py-3 px-4 border-border/50 hover:bg-secondary/10";
-                  if (isSelected) {
-                    btnClass = "w-full justify-start text-left h-auto py-3 px-4 bg-primary/10 border-primary/30 text-primary hover:bg-primary/20";
-                  }
-
                   return (
-                    <Button
+                    <button
                       key={optIdx}
-                      variant="outline"
-                      className={btnClass}
+                      type="button"
                       onClick={() => setQuizAnswers(prev => ({ ...prev, [currentQuizIndex]: optIdx }))}
+                      className={cn(
+                        "w-full flex items-center gap-3 text-left py-3 px-4 rounded-lg border text-sm transition-colors",
+                        isSelected
+                          ? "bg-primary/10 border-primary text-foreground font-medium"
+                          : "bg-card border-border text-foreground/85 hover:bg-muted/60"
+                      )}
                     >
-                      <span className="mr-2 opacity-50">{String.fromCharCode(65 + optIdx)}.</span>
-                      {option}
-                    </Button>
+                      <span className={cn(
+                        "w-6 h-6 rounded-md flex items-center justify-center text-xs font-mono shrink-0 border",
+                        isSelected
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-muted text-muted-foreground border-border"
+                      )}>
+                        {String.fromCharCode(65 + optIdx)}
+                      </span>
+                      <span>{option}</span>
+                    </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Navigation buttons */}
-            <div className="flex items-center justify-between border-t border-border/40 pt-4 gap-4">
+            <div className="flex items-center justify-between border-t border-border pt-4 gap-4">
               <Button
-                variant="ghost"
+                variant="outline"
+                size="sm"
                 onClick={() => setCurrentQuizIndex(p => Math.max(0, p - 1))}
                 disabled={currentQuizIndex === 0}
               >
-                <ChevronLeft className="mr-2 h-4 w-4" /> Previous
+                <ChevronLeft className="mr-1 h-4 w-4" /> Previous
               </Button>
 
               {currentQuizIndex < totalCount - 1 ? (
                 <Button
+                  size="sm"
                   onClick={() => setCurrentQuizIndex(p => Math.min(totalCount - 1, p + 1))}
                   disabled={!isCurrentQuestionAnswered}
                 >
-                  Next Question <ChevronRight className="ml-2 h-4 w-4" />
+                  Next <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
               ) : (
                 <Button
+                  size="sm"
                   onClick={() => setShowQuizResults(true)}
                   disabled={!isCurrentQuestionAnswered}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  Submit & View Score
+                  Submit &amp; Score
                 </Button>
               )}
             </div>
           </div>
         );
+      }
 
       case 'mind_map':
         return (
-          <div className="p-6 animate-fade-in">
+          <div className="p-6">
             <Mermaid chart={toolContent} />
           </div>
         );
 
       default:
-        return <div>Unknown tool content</div>;
+        return null;
     }
   };
 
-  if (isLoading) {
+  if (isLoading || showLoader) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 h-full bg-card animate-fade-in shadow-inner">
-        <GenerationLoader />
+      <div className="w-full h-full bg-card">
+        <GenerationLoader
+          isCompleting={isCompletingLoader}
+          onComplete={handleLoaderComplete}
+        />
       </div>
     );
   }
@@ -402,68 +652,66 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-card text-card-foreground">
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-b border-border/40 px-4 sm:px-6 py-3 bg-card/80 backdrop-blur-md sticky top-0 z-10 gap-3">
-        <div className="flex items-center gap-1 bg-secondary/50 p-1 rounded-xl overflow-x-auto scrollbar-none shrink-0">
-          <button
-            onClick={() => setActiveTab('notes')}
-            className={cn(
-              "text-xs font-semibold px-3 sm:px-4 py-1.5 rounded-lg transition-all duration-150 flex items-center gap-1.5",
-              activeTab === 'notes'
-                ? "bg-background shadow-sm text-foreground"
-                : "text-muted-foreground hover:bg-background/40 hover:text-foreground"
-            )}
-          >
-            <FileText className="h-3.5 w-3.5" /> Notes
-          </button>
-          <button
-            onClick={() => setActiveTab('chat')}
-            className={cn(
-              "text-xs font-semibold px-3 sm:px-4 py-1.5 rounded-lg transition-all duration-150 flex items-center gap-1.5",
-              activeTab === 'chat'
-                ? "bg-background shadow-sm text-foreground"
-                : "text-muted-foreground hover:bg-background/40 hover:text-foreground"
-            )}
-          >
-            <MessageSquare className="h-3.5 w-3.5" /> AI Chat
-          </button>
-          <button
-            onClick={() => setActiveTab('tools')}
-            className={cn(
-              "text-xs font-semibold px-3 sm:px-4 py-1.5 rounded-lg transition-all duration-150 flex items-center gap-1.5",
-              activeTab === 'tools'
-                ? "bg-background shadow-sm text-foreground"
-                : "text-muted-foreground hover:bg-background/40 hover:text-foreground"
-            )}
-          >
-            <Sparkles className="h-3.5 w-3.5" /> Tools
-          </button>
-        </div>
-        <div className="flex items-center justify-end gap-2 shrink-0">
+      {/* Toolbar Header */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between border-b border-border px-4 sm:px-6 py-2.5 bg-muted/30 shrink-0 gap-3 relative z-30 overflow-visible">
+        <StretchTabs
+          size="md"
+          showAccentBar
+          value={activeTab}
+          onValueChange={switchTab}
+          ariaLabel="Notes workspace view"
+          className="bg-muted/80 rounded-lg shrink-0"
+          items={[
+            { id: 'notes', label: 'Notes', icon: FileText },
+            { id: 'chat', label: 'Ask AI', icon: MessageSquare },
+            { id: 'tools', label: 'Study Tools', icon: Layers },
+          ]}
+        />
+
+        <div className="flex items-center justify-end gap-1 shrink-0">
           {activeTab === 'notes' && (
-            <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={copyToClipboard} className="h-8 w-8"><Copy className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" onClick={downloadAsTxt} className="h-8 w-8"><Download className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" onClick={printNotes} className="h-8 w-8"><Printer className="h-4 w-4" /></Button>
-            </div>
+            <NotesActionSpinner
+              onCopy={copyToClipboard}
+              onExport={downloadAsTxt}
+              onPrint={printNotes}
+            />
           )}
         </div>
       </div>
 
       {activeTab === 'notes' ? (
-        <div className="flex-1 overflow-y-auto p-8" ref={contentRef}>
-          <article className="markdown-content prose prose-sm md:prose-base dark:prose-invert max-w-none">
-            <ReactMarkdown>{currentContent}</ReactMarkdown>
+        <StretchTabPanel panelKey="notes" direction={tabDir} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto thin-scrollbar px-5 py-6 sm:px-8 sm:py-7" ref={contentRef}>
+          <article className="max-w-3xl mx-auto">
+            {renderFormattedNotes(currentContent)}
           </article>
           {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-between border-t border-border/40 pt-4">
-              <Button variant="ghost" onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); contentRef.current?.scrollTo(0, 0); }} disabled={currentPage === 1}><ChevronLeft className="mr-2 h-4 w-4" /> Previous</Button>
-              <span className="text-sm font-medium">Page {currentPage} of {totalPages}</span>
-              <Button variant="ghost" onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); contentRef.current?.scrollTo(0, 0); }} disabled={currentPage === totalPages}>Next <ChevronRight className="ml-2 h-4 w-4" /></Button>
+            <div className="max-w-3xl mx-auto mt-10 flex items-center justify-between border-t border-border pt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setCurrentPage(p => Math.max(1, p - 1)); contentRef.current?.scrollTo(0, 0); }}
+                disabled={currentPage === 1}
+              >
+                <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+              </Button>
+              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                Page {currentPage} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setCurrentPage(p => Math.min(totalPages, p + 1)); contentRef.current?.scrollTo(0, 0); }}
+                disabled={currentPage === totalPages}
+              >
+                Next <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
             </div>
           )}
-        </div>
+          </div>
+        </StretchTabPanel>
       ) : activeTab === 'chat' ? (
-        <div className="flex-1 overflow-hidden">
+        <StretchTabPanel panelKey="chat" direction={tabDir} className="flex-1 overflow-hidden">
           <ChatInterface
             notes={notes}
             videoTitle={videoTitle}
@@ -471,50 +719,63 @@ export const NotesDisplay = forwardRef<NotesDisplayHandle, NotesDisplayProps>(fu
             promptToSend={pendingChatPrompt}
             onPromptSent={() => setPendingChatPrompt(null)}
           />
-        </div>
+        </StretchTabPanel>
       ) : (
-        <div className="flex-1 overflow-y-auto p-8">
+        <StretchTabPanel panelKey="tools" direction={tabDir} className="flex-1 overflow-y-auto p-6 sm:p-8">
           {activeTool ? (
             <div className="max-w-4xl mx-auto">
-              <div className="bg-card border border-border/50 rounded-2xl shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-border/50 bg-secondary/10 flex items-center gap-3">
-                  <Button variant="ghost" size="icon" onClick={() => setActiveTool(null)} className="h-8 w-8 rounded-xl shrink-0 hover:bg-white/10">
-                    <ArrowLeft className="w-4 h-4" />
-                  </Button>
-                  <h2 className="text-base font-bold capitalize text-foreground">{activeTool.replace('_', ' ')}</h2>
+              <div className="surface-card rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-border bg-muted/35 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Button variant="outline" size="icon" onClick={() => setActiveTool(null)} className="h-8 w-8 rounded-lg shrink-0">
+                      <ArrowLeft className="w-4 h-4" />
+                    </Button>
+                    <h2 className="text-sm font-semibold capitalize text-foreground">{activeTool.replace('_', ' ')}</h2>
+                  </div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                    Study Tool
+                  </span>
                 </div>
                 {renderToolView()}
               </div>
             </div>
           ) : (
-            <div className="max-w-2xl mx-auto space-y-3">
-              <p className="text-xs font-bold tracking-widest uppercase text-slate-500 mb-6">Choose a Study Tool</p>
-              {[
-                { type: 'flashcards', icon: <FileText className="w-4 h-4" />, title: 'Flashcards', desc: '10 interactive cards for active recall & retention.', color: 'text-violet-400', bg: 'bg-violet-400/10 border-violet-400/20' },
-                { type: 'quiz', icon: <Sparkles className="w-4 h-4" />, title: 'Quiz Me', desc: '10 multiple-choice questions to test your knowledge.', color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/20' },
-                { type: 'summary', icon: <List className="w-4 h-4" />, title: 'Summary', desc: 'Concise bullet-point breakdown of key insights.', color: 'text-emerald-400', bg: 'bg-emerald-400/10 border-emerald-400/20' },
-                { type: 'key_terms', icon: <Key className="w-4 h-4" />, title: 'Key Terms', desc: '10 essential definitions and concepts explained.', color: 'text-amber-400', bg: 'bg-amber-400/10 border-amber-400/20' },
-                { type: 'eli5', icon: <BrainCircuit className="w-4 h-4" />, title: 'Explain Simply', desc: 'Complex ideas explained in plain, simple language.', color: 'text-pink-400', bg: 'bg-pink-400/10 border-pink-400/20' },
-                { type: 'mind_map', icon: <Network className="w-4 h-4" />, title: 'Mind Map', desc: 'Visual diagram connecting all core concepts.', color: 'text-indigo-400', bg: 'bg-indigo-400/10 border-indigo-400/20' }
-              ].map((tool) => (
-                <button
-                  key={tool.type}
-                  onClick={() => generateToolContent(tool.type as ToolType)}
-                  className="w-full group flex items-center gap-4 p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.05] hover:border-white/10 transition-all duration-200 text-left"
-                >
-                  <div className={`shrink-0 w-10 h-10 rounded-xl ${tool.bg} border flex items-center justify-center ${tool.color} transition-transform group-hover:scale-110`}>
-                    {tool.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className={`text-sm font-semibold ${tool.color} mb-0.5`}>{tool.title}</div>
-                    <div className="text-xs text-slate-500 leading-snug">{tool.desc}</div>
-                  </div>
-                  <ChevronRight className="shrink-0 w-4 h-4 text-slate-600 group-hover:text-slate-400 group-hover:translate-x-0.5 transition-all" />
-                </button>
-              ))}
+            <div className="max-w-3xl mx-auto space-y-5">
+              <div className="space-y-1">
+                <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">Study Tools</p>
+                <h2 className="text-lg font-bold text-foreground tracking-tight">Practice from these notes</h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {studyTools.map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <button
+                      key={tool.type}
+                      onClick={() => generateToolContent(tool.type)}
+                      className="surface-card surface-card-hover group flex flex-col justify-between gap-4 p-5 rounded-xl text-left"
+                    >
+                      <div className="flex items-start justify-between w-full">
+                        <div className="w-9 h-9 rounded-lg bg-muted border border-border flex items-center justify-center text-foreground group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-colors">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground px-2 py-0.5 rounded bg-muted/60 border border-border">
+                          {tool.tag}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-foreground">{tool.title}</span>
+                          <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">{tool.desc}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
-        </div>
+        </StretchTabPanel>
       )}
     </div>
   );

@@ -1,8 +1,6 @@
-
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { ArrowLeftRight, RotateCcw } from 'lucide-react';
-import { Button } from './ui/button';
 
 interface FlashcardProps {
     id: number;
@@ -20,26 +18,36 @@ export function Flashcard({ id, front, back }: FlashcardProps) {
         >
             <div
                 className={cn(
-                    "relative w-full h-full transition-all duration-700 transform-style-3d shadow-xl rounded-2xl",
+                    "relative w-full h-full transition-transform duration-500 transform-style-3d rounded-xl",
                     isFlipped ? "rotate-y-180" : ""
                 )}
             >
                 {/* Front */}
-                <div className="absolute inset-0 w-full h-full backface-hidden bg-gradient-to-br from-secondary/50 to-secondary/10 border border-border/50 rounded-2xl p-6 flex flex-col items-center justify-center text-center shadow-inner">
-                    <div className="flex-1 flex items-center justify-center">
-                        <p className="text-xl font-bold text-foreground leading-relaxed">{front}</p>
+                <div className="absolute inset-0 w-full h-full backface-hidden surface-card rounded-xl p-6 flex flex-col justify-between text-left border-t-2 border-t-foreground">
+                    <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            Prompt · #{String(id + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground">Q</span>
                     </div>
-                    <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-widest font-medium opacity-70">
-                        <ArrowLeftRight className="w-3 h-3" /> Click to reveal
+                    <p className="text-lg font-semibold text-foreground leading-snug">{front}</p>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground pt-3 border-t border-border">
+                        <ArrowLeftRight className="w-3 h-3" /> Click to reveal answer
                     </div>
                 </div>
 
                 {/* Back */}
-                <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20 rounded-2xl p-6 flex flex-col items-center justify-center text-center shadow-inner">
-                    <div className="flex-1 flex items-center justify-center overflow-y-auto custom-scrollbar">
-                        <p className="text-lg text-foreground leading-relaxed">{back}</p>
+                <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 bg-card border border-primary/40 border-t-2 border-t-primary rounded-xl p-6 flex flex-col justify-between text-left shadow-sm">
+                    <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-primary font-semibold">
+                            Answer · #{String(id + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-[10px] font-mono text-primary">A</span>
                     </div>
-                    <div className="mt-4 flex items-center gap-2 text-xs text-primary uppercase tracking-widest font-medium opacity-70">
+                    <div className="overflow-y-auto my-3">
+                        <p className="text-sm font-medium text-foreground leading-relaxed">{back}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-primary pt-3 border-t border-border">
                         <RotateCcw className="w-3 h-3" /> Click to flip back
                     </div>
                 </div>

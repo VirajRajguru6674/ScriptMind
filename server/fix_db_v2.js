@@ -1,21 +1,10 @@
 const mysql = require('mysql2/promise');
-require('dotenv').config();
 const bcrypt = require('bcryptjs');
+const { getDbConfig } = require('./dbConfig');
 
 async function fix() {
-    const config = {
-        uri: process.env.DB_URI,
-        ssl: { rejectUnauthorized: false }
-    };
-    
     console.log("📡 Connecting to DB...");
-    const connection = await mysql.createConnection(config.uri || {
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        database: process.env.DB_NAME || 'defaultdb',
-        ssl: { rejectUnauthorized: false }
-    });
+    const connection = await mysql.createConnection(getDbConfig());
 
     try {
         console.log("✅ Connected. Syncing tables...");

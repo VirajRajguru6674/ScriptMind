@@ -1,13 +1,10 @@
-
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sidebar } from '@/components/Sidebar';
-import { NotificationPanel } from '@/components/NotificationPanel';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Youtube, Download, Loader2, ListVideo, Check, CheckSquare, Square, MoreVertical, Settings2, DownloadCloud, Link2 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Youtube, Download, Loader2, ListVideo, Check, CheckSquare, Square, Settings2, DownloadCloud, Link2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Select,
@@ -40,18 +37,6 @@ const FALLBACK_RESOLUTIONS = [
     { value: 'mp3', label: 'Audio Only (MP3)' },
 ];
 
-const BULK_QUALITIES = [
-    { value: '360p', label: '360p' },
-    { value: '720p', label: '720p' },
-    { value: '1080p', label: '1080p' },
-    { value: '1440p', label: '1440p' },
-    { value: '4k', label: '4K (Ultra HD)' },
-    { value: 'mp3', label: 'Audio Only (MP3)' },
-];
-
-const QUALITY_ORDER = ['144p', '240p', '360p', '480p', '720p', '1080p', '1440p', '4k', '8k', 'mp3'];
-const QUALITY_LABELS: Record<string, string> = { '144p': '144p', '240p': '240p', '360p': '360p', '480p': '480p', '720p': '720p', '1080p': '1080p', '1440p': '1440p', '4k': '4K (Ultra HD)', '8k': '8K', 'mp3': 'Audio Only (MP3)' };
-
 export default function PlaylistDownloader() {
     const [url, setUrl] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -59,8 +44,6 @@ export default function PlaylistDownloader() {
     const [selectedVideos, setSelectedVideos] = useState<string[]>([]);
     const [quality, setQuality] = useState('1080p');
     const [isDownloading, setIsDownloading] = useState<string | null>(null);
-    const [videoFormats, setVideoFormats] = useState<Record<string, { value: string; label: string }[]>>({});
-    const [loadingFormats, setLoadingFormats] = useState<string | null>(null);
     const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({});
     const [downloadedVideos, setDownloadedVideos] = useState<Set<string>>(new Set());
     const [allowedQualities, setAllowedQualities] = useState<{ value: string; label: string }[]>(FALLBACK_RESOLUTIONS);
@@ -88,26 +71,6 @@ export default function PlaylistDownloader() {
         fetchAllowedQualities();
     }, []);
 
-    const fetchVideoFormats = async (videoId: string) => {
-        if (videoFormats[videoId]) return;
-        setLoadingFormats(videoId);
-        try {
-            const res = await fetch(`${API_BASE_URL}/video-formats?videoId=${videoId}`);
-            const data = await res.json();
-            if (data.qualities?.length) {
-                setVideoFormats(prev => ({ ...prev, [videoId]: data.qualities }));
-            } else {
-                setVideoFormats(prev => ({ ...prev, [videoId]: FALLBACK_RESOLUTIONS }));
-            }
-        } catch {
-            setVideoFormats(prev => ({ ...prev, [videoId]: FALLBACK_RESOLUTIONS }));
-        } finally {
-            setLoadingFormats(null);
-        }
-    };
-
-
-
     const handleFetchPlaylist = async () => {
         if (!url) return;
 
@@ -125,8 +88,7 @@ export default function PlaylistDownloader() {
                 setVideos(data.videos);
                 setSelectedVideos([]);
                 setDownloadedVideos(new Set());
-                setVideoFormats({});
-                toast({ title: "Success!", description: `Found ${data.videos.length} videos in playlist.` });
+                toast({ title: "Playlist Loaded", description: `Found ${data.videos.length} videos.` });
             } else {
                 throw new Error(data.error);
             }
@@ -185,10 +147,10 @@ export default function PlaylistDownloader() {
             toast({ title: "Download complete", description: title });
             setDownloadedVideos(prev => new Set(prev).add(videoId));
         } catch (error: any) {
-            toast({ 
-                variant: "destructive", 
-                title: "Download Error", 
-                description: error.message || `Failed to download ${title}` 
+            toast({
+                variant: "destructive",
+                title: "Download Error",
+                description: error.message || `Failed to download ${title}`
             });
         } finally {
             setIsDownloading(null);
@@ -202,7 +164,7 @@ export default function PlaylistDownloader() {
 
     const handleBulkDownload = async () => {
         if (selectedVideos.length === 0) return;
-        toast({ title: "Bulk Download", description: `Queued ${selectedVideos.length} downloads...` });
+        toast({ title: "Bulk Download", description: `Queued ${selectedVideos.length} downloads.` });
 
         for (const id of selectedVideos) {
             const video = videos.find(v => v.id === id);
@@ -229,171 +191,187 @@ export default function PlaylistDownloader() {
     return (
         <div className="flex h-screen bg-background overflow-hidden">
             <Sidebar />
-            <main className="flex-1 flex flex-col min-w-0 lg:ml-[296px]">
-                <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                    <div className="flex h-16 items-center justify-between px-6">
-                        {/* Page title shown in header row on desktop, aligned with sidebar logo */}
-                        <div className="flex items-center gap-3 pl-12 lg:pl-0">
-                            <Youtube className="w-5 h-5 text-primary" />
-                            <h1 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
-                                Playlist Downloader
-                            </h1>
-                        </div>
-                        {/* Right side controls */}
-                        <div className="flex items-center gap-2">
-                            <NotificationPanel />
-                            <ThemeToggle />
-                        </div>
-                    </div>
-                </header>
+            <main className="flex-1 flex flex-col min-w-0 lg:ml-[280px]">
+                <PageHeader
+                    title="Playlist Downloader"
+                    section="Tools"
+                    subtitle="Fetch & download videos from any YouTube playlist"
+                    icon={Youtube}
+                />
 
-                <div className="flex-1 overflow-y-auto p-4 md:p-8 space-y-8">
-                    <div className="w-full space-y-8 pb-12">
-                        {/* URL input bar only, title moved to header */}
-                        <div className="space-y-4 text-left">
-                            <div className="flex flex-col sm:flex-row gap-3 max-w-3xl w-full">
-                                <div className="relative flex-1 group">
-                                    <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors duration-300 z-10 pointer-events-none" />
+                <div className="flex-1 overflow-y-auto p-5 md:p-8">
+                    <div className="max-w-7xl mx-auto w-full space-y-6 pb-12">
+                        {/* Fetch Card */}
+                        <div className="surface-card rounded-xl p-5 space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+                                <div>
+                                    <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">Batch Export</p>
+                                    <h2 className="text-lg font-bold tracking-tight text-foreground">Load a YouTube playlist</h2>
+                                </div>
+                                <span className="text-xs text-muted-foreground">
+                                    Download individual videos or queue the full list.
+                                </span>
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2.5">
+                                <div className="relative flex-1">
+                                    <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                                     <Input
-                                        placeholder="Paste YouTube Playlist URL here..."
+                                        placeholder="https://youtube.com/playlist?list=..."
                                         value={url}
                                         onChange={(e) => setUrl(e.target.value)}
-                                        className="h-11 pl-11 pr-5 rounded-xl bg-card/40 hover:bg-card/60 border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary backdrop-blur-md text-xs sm:text-sm w-full transition-all duration-300 shadow-inner"
+                                        className="h-10 pl-10 pr-4 rounded-lg bg-background border-border focus-visible:ring-1 focus-visible:ring-primary/30 text-sm font-mono"
                                     />
                                 </div>
                                 <Button
                                     onClick={handleFetchPlaylist}
-                                    disabled={isLoading}
-                                    className="h-11 px-6 rounded-xl bg-gradient-to-r from-primary to-purple-600 hover:from-primary/95 hover:to-purple-600/95 text-primary-foreground font-black text-xs sm:text-sm shadow-md shadow-primary/20 hover:shadow-lg hover:shadow-primary/30 transition-all duration-300 shrink-0 hover:scale-[1.02] active:scale-[0.98]"
+                                    disabled={isLoading || !url.trim()}
+                                    className="h-10 px-5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm shrink-0"
                                 >
-                                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Fetch Playlist"}
+                                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                                    {isLoading ? "Loading..." : "Fetch Playlist"}
                                 </Button>
                             </div>
                         </div>
 
                         {videos.length > 0 && (
-                            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                                {/* Responsive Control Toolbar */}
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card/70 border border-border/50 p-4 sm:p-5 rounded-3xl shadow-lg backdrop-blur-md sticky top-4 z-10">
-                                    <div className="flex items-center justify-between sm:justify-start gap-4">
-                                        <Button variant="ghost" onClick={toggleSelectAll} className="gap-2 text-sm font-semibold rounded-xl hover:bg-secondary/50 px-3">
-                                            {selectedVideos.length === videos.length ? <CheckSquare className="w-4 h-4 text-primary" /> : <Square className="w-4 h-4" />}
-                                            {selectedVideos.length === videos.length ? "Deselect All" : "Select All"}
+                            <div className="space-y-5 animate-fade-in">
+                                {/* Control Toolbar */}
+                                <div className="surface-card rounded-xl p-3.5 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3 sticky top-3 z-10">
+                                    <div className="flex items-center justify-between sm:justify-start gap-3">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={toggleSelectAll}
+                                            className="h-9 gap-2 text-xs font-semibold rounded-lg"
+                                        >
+                                            {selectedVideos.length === videos.length
+                                                ? <CheckSquare className="w-3.5 h-3.5 text-primary" />
+                                                : <Square className="w-3.5 h-3.5 text-muted-foreground" />}
+                                            {selectedVideos.length === videos.length ? "Deselect all" : "Select all"}
                                         </Button>
-                                        <div className="hidden sm:block h-6 w-[1px] bg-border/50" />
-                                        <p className="text-xs sm:text-sm font-bold text-primary bg-primary/10 px-3 py-1 rounded-xl">
-                                            {selectedVideos.length} Selected
-                                        </p>
+                                        <div className="hidden sm:block h-5 w-px bg-border" />
+                                        <span className="text-xs font-mono font-semibold text-muted-foreground tabular-nums">
+                                            <span className="text-foreground">{selectedVideos.length}</span> / {videos.length} selected
+                                        </span>
                                     </div>
 
-                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
-                                        <Select
-                                            value={quality}
-                                            onValueChange={setQuality}
-                                        >
-                                            <SelectTrigger className="w-full sm:w-[200px] h-11 rounded-xl bg-secondary/35 border-transparent font-semibold">
-                                                <Settings2 className="w-4 h-4 mr-2 text-muted-foreground" />
+                                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                        <Select value={quality} onValueChange={setQuality}>
+                                            <SelectTrigger className="w-full sm:w-[190px] h-9 rounded-lg bg-background border-border text-xs font-medium">
+                                                <Settings2 className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
                                                 <SelectValue placeholder="Resolution" />
                                             </SelectTrigger>
-                                            <SelectContent className="rounded-xl border-border/50">
+                                            <SelectContent>
                                                 {allowedQualities.map((res) => (
-                                                    <SelectItem key={res.value} value={res.value} className="font-semibold text-xs">{res.label}</SelectItem>
+                                                    <SelectItem key={res.value} value={res.value} className="text-xs font-medium">
+                                                        {res.label}
+                                                    </SelectItem>
                                                 ))}
                                             </SelectContent>
                                         </Select>
 
                                         <Button
+                                            size="sm"
                                             disabled={selectedVideos.length === 0 || !!isDownloading}
                                             onClick={handleBulkDownload}
-                                            className="w-full sm:w-auto gap-2 bg-foreground text-background hover:bg-foreground/90 rounded-xl h-11 px-6 font-extrabold transition-all duration-300 shadow-md"
+                                            className="h-9 px-4 gap-2 bg-foreground text-background hover:bg-foreground/90 rounded-lg font-semibold text-xs"
                                         >
-                                            <DownloadCloud className="w-4 h-4" />
-                                            Bulk Download
+                                            <DownloadCloud className="w-3.5 h-3.5" />
+                                            Download selected
                                         </Button>
                                     </div>
                                 </div>
 
-                                {/* Responsive Card Grid */}
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                                    {videos.map((v) => (
-                                        <Card key={v.id} className={cn(
-                                            "group relative flex flex-col overflow-hidden rounded-3xl border bg-card hover:shadow-2xl hover:shadow-primary/5 hover:border-primary/20 hover:-translate-y-1 transition-all duration-300",
-                                            selectedVideos.includes(v.id) ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20" : "border-border/50 hover:bg-card/90"
-                                        )}>
-                                            <CardContent className="p-0 flex flex-col h-full">
-                                                {/* Thumbnail Container */}
-                                                <div className="relative aspect-video w-full overflow-hidden bg-secondary">
-                                                    <img src={v.thumbnail} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" alt={v.title} />
-                                                    
-                                                    {/* Checkbox overlay always visible */}
-                                                    <div className="absolute top-3 left-3 z-20">
+                                {/* Video Grid */}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                    {videos.map((v, idx) => {
+                                        const isSelected = selectedVideos.includes(v.id);
+                                        const isDone = downloadedVideos.has(v.id);
+                                        const isBusy = isDownloading === v.id;
+
+                                        return (
+                                            <div
+                                                key={v.id}
+                                                className={cn(
+                                                    "surface-card surface-card-hover group flex flex-col overflow-hidden rounded-xl",
+                                                    isSelected && "border-primary ring-1 ring-primary/25"
+                                                )}
+                                            >
+                                                {/* Thumbnail */}
+                                                <div className="relative aspect-video w-full overflow-hidden bg-muted border-b border-border">
+                                                    <img
+                                                        src={v.thumbnail}
+                                                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                                        alt={v.title}
+                                                    />
+
+                                                    <div className="absolute top-2.5 left-2.5 z-20">
                                                         <Checkbox
-                                                            checked={selectedVideos.includes(v.id)}
+                                                            checked={isSelected}
                                                             onCheckedChange={() => toggleVideoSelection(v.id)}
-                                                            className="w-5.5 h-5.5 rounded-lg border-white/50 bg-black/40 backdrop-blur-md data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                                                            className="w-5 h-5 rounded-md border-white/70 bg-black/55 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
                                                         />
                                                     </div>
-                                                    
-                                                    {/* Progress Spinner overlay */}
-                                                    {isDownloading === v.id && (
-                                                        <div className="absolute inset-0 z-30 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4">
-                                                            <Loader2 className="w-9 h-9 animate-spin text-primary" />
+
+                                                    <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-mono tabular-nums">
+                                                        #{String(idx + 1).padStart(2, '0')}
+                                                    </div>
+
+                                                    {isBusy && (
+                                                        <div className="absolute inset-0 z-30 bg-black/80 flex flex-col items-center justify-center gap-2.5 p-4">
+                                                            <Loader2 className="w-6 h-6 animate-spin text-white" />
                                                             <div className="w-full max-w-[140px] space-y-1 text-center">
                                                                 <Progress value={downloadProgress[v.id] ?? 0} className="h-1.5 bg-white/20" />
-                                                                <p className="text-xs font-bold text-white tracking-wider">
+                                                                <p className="text-[11px] font-mono font-semibold text-white tabular-nums">
                                                                     {downloadProgress[v.id] ?? 0}%
                                                                 </p>
                                                             </div>
                                                         </div>
                                                     )}
-                                                    
-                                                    {/* Checkmark overlay for done */}
-                                                    {downloadedVideos.has(v.id) && isDownloading !== v.id && (
-                                                        <div className="absolute inset-0 z-25 bg-primary/25 backdrop-blur-[1px] flex items-center justify-center animate-in fade-in zoom-in duration-300">
-                                                            <div className="bg-primary text-primary-foreground p-2.5 rounded-full shadow-xl shadow-primary/20">
-                                                                <Check className="w-6 h-6 stroke-[3px]" />
-                                                            </div>
+
+                                                    {isDone && !isBusy && (
+                                                        <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-mono font-semibold shadow-sm">
+                                                            <Check className="w-3 h-3" />
+                                                            SAVED
                                                         </div>
                                                     )}
                                                 </div>
 
-                                                {/* Details & Actions Block */}
-                                                <div className="p-4 flex flex-col justify-between flex-1 min-h-[140px]">
-                                                    <div className="space-y-1.5">
-                                                        <h4 className="font-extrabold text-sm line-clamp-2 leading-snug group-hover:text-primary transition-colors text-card-foreground">
+                                                {/* Details */}
+                                                <div className="p-4 flex flex-col justify-between flex-1 gap-4">
+                                                    <div className="space-y-1">
+                                                        <h4 className="font-semibold text-[13px] line-clamp-2 leading-snug text-card-foreground">
                                                             {v.title}
                                                         </h4>
-                                                        <p className="text-[11px] font-medium text-muted-foreground">{v.channelTitle}</p>
+                                                        <p className="text-xs text-muted-foreground truncate">{v.channelTitle}</p>
                                                     </div>
 
-                                                    <div className="flex items-center justify-between pt-4 border-t border-border/30 mt-auto">
-                                                        {downloadedVideos.has(v.id) ? (
-                                                            <span className="flex items-center gap-1 text-[10px] font-black text-primary bg-primary/10 px-2 py-1 rounded-lg uppercase tracking-wider">
-                                                                <Check className="w-3.5 h-3.5" />
-                                                                Done
-                                                            </span>
-                                                        ) : (
-                                                            <span className="text-[11px] text-muted-foreground font-semibold">Ready</span>
-                                                        )}
+                                                    <div className="flex items-center justify-between pt-3 border-t border-border mt-auto">
+                                                        <span className={cn(
+                                                            "text-[10px] font-mono uppercase tracking-wider font-semibold",
+                                                            isDone ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+                                                        )}>
+                                                            {isDone ? "Downloaded" : "Ready"}
+                                                        </span>
 
                                                         <DropdownMenu>
                                                             <DropdownMenuTrigger asChild>
                                                                 <Button
-                                                                    variant="secondary"
+                                                                    variant="outline"
                                                                     size="sm"
-                                                                    className="h-8 gap-1.5 px-3 rounded-lg bg-secondary/50 hover:bg-primary hover:text-primary-foreground transition-all duration-300 font-extrabold text-xs shadow-sm hover:shadow-md"
+                                                                    className="h-8 gap-1.5 px-3 rounded-lg text-xs font-semibold hover:bg-foreground hover:text-background hover:border-foreground transition-colors"
                                                                     disabled={!!isDownloading}
                                                                 >
                                                                     <Download className="w-3.5 h-3.5" />
                                                                     Download
                                                                 </Button>
                                                             </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end" className="w-48 rounded-xl p-1.5 shadow-xl border-border/50">
+                                                            <DropdownMenuContent align="end" className="w-44">
                                                                 {allowedQualities.map((res) => (
                                                                     <DropdownMenuItem
                                                                         key={res.value}
                                                                         onClick={() => handleDownload(v.id, v.title, res.value)}
-                                                                        className="rounded-lg font-bold text-xs py-2 cursor-pointer focus:bg-primary focus:text-primary-foreground transition-colors"
+                                                                        className="text-xs font-medium cursor-pointer"
                                                                     >
                                                                         {res.label}
                                                                     </DropdownMenuItem>
@@ -402,29 +380,26 @@ export default function PlaylistDownloader() {
                                                         </DropdownMenu>
                                                     </div>
                                                 </div>
-                                            </CardContent>
-                                        </Card>
-                                    ))}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
 
                         {!videos.length && !isLoading && (
-                            <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in duration-500 space-y-4">
-                                <div className="size-16 rounded-2xl bg-muted/40 flex items-center justify-center">
-                                    <ListVideo className="w-7 h-7 text-muted-foreground/50 stroke-1" />
+                            <div className="surface-card border-dashed rounded-xl py-20 px-6 flex flex-col items-center justify-center text-center space-y-3">
+                                <div className="w-11 h-11 rounded-lg bg-muted border border-border flex items-center justify-center text-muted-foreground">
+                                    <ListVideo className="w-5 h-5" />
                                 </div>
-                                <div className="space-y-1.5">
-                                    <h3 className="font-bold text-base text-foreground">No playlist loaded</h3>
-                                    <p className="text-sm text-muted-foreground/60 max-w-xs leading-relaxed">
-                                        Paste a YouTube playlist URL above and click{" "}
-                                        <span className="text-primary font-semibold">Fetch Playlist</span>{" "}
-                                        to get started.
+                                <div className="space-y-1">
+                                    <h3 className="font-semibold text-sm text-foreground">No playlist loaded</h3>
+                                    <p className="text-xs text-muted-foreground max-w-xs leading-relaxed">
+                                        Paste a YouTube playlist URL above and select Fetch Playlist to view downloadable videos.
                                     </p>
                                 </div>
                             </div>
                         )}
-
                     </div>
                 </div>
             </main>

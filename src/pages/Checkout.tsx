@@ -232,7 +232,7 @@ const Checkout = () => {
                                     <ArrowLeft className="h-5 w-5" />
                                 </Button>
                             </Link>
-                            <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">Checkout</h1>
+                            <h1 className="text-3xl font-bold tracking-tight text-foreground">Checkout</h1>
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
@@ -289,8 +289,8 @@ const Checkout = () => {
                                                 transition={{ x: { type: "spring", stiffness: 300, damping: 30 }, opacity: { duration: 0.2 } }}
                                                 className="w-full"
                                             >
-                                                <Card className="border-border/50 shadow-xl overflow-hidden backdrop-blur-sm bg-card/80">
-                                                    <CardHeader className="bg-muted/30 border-b border-border/50 pb-6">
+                                                <Card className="surface-card rounded-xl overflow-hidden">
+                                                    <CardHeader className="bg-muted/35 border-b border-border pb-5">
                                                         <CardTitle className="flex items-center gap-2 text-xl">
                                                             <div className="p-2 bg-primary/10 rounded-md">
                                                                 <CreditCard className="size-5 text-primary" />
@@ -474,7 +474,7 @@ const Checkout = () => {
                                                         </div>
                                                     </CardContent>
                                                     <CardFooter className="pt-6 border-t border-border/50 bg-muted/10">
-                                                        <Button className="w-full h-12 text-base font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all" onClick={handleNextStep}>
+                                                        <Button className="w-full h-11 rounded-lg text-sm font-semibold" onClick={handleNextStep}>
                                                             Next: Payment Method
                                                         </Button>
                                                     </CardFooter>
@@ -493,8 +493,8 @@ const Checkout = () => {
                                                 transition={{ x: { type: "spring", stiffness: 300, damping: 30 }, opacity: { duration: 0.2 } }}
                                                 className="w-full"
                                             >
-                                                <Card className="border-border/50 shadow-xl overflow-hidden backdrop-blur-sm bg-card/80">
-                                                    <CardHeader className="bg-muted/30 border-b border-border/50 pb-6">
+                                                <Card className="surface-card rounded-xl overflow-hidden">
+                                                    <CardHeader className="bg-muted/35 border-b border-border pb-5">
                                                         <div className="flex items-center justify-between">
                                                             <CardTitle className="flex items-center gap-2 text-xl">
                                                                 <div className="p-2 bg-primary/10 rounded-md">
@@ -666,7 +666,7 @@ const Checkout = () => {
                                                     <CardFooter className="pt-6 border-t border-border/50 bg-muted/10 flex gap-4">
                                                         <Button variant="outline" onClick={handlePrevStep} className="h-12 w-24">Back</Button>
                                                         <Button
-                                                            className="flex-1 h-12 text-lg font-bold shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all"
+                                                            className="flex-1 h-11 rounded-lg text-sm font-semibold"
                                                             onClick={handleCheckout}
                                                             disabled={isLoading || (paymentMethod === 'netbanking' || paymentMethod === 'wallet')}
                                                         >
@@ -693,8 +693,7 @@ const Checkout = () => {
                                         animate={{ opacity: 1, x: 0 }}
                                         transition={{ delay: 0.2 }}
                                     >
-                                        <Card className="border-primary/20 bg-card/50 backdrop-blur-sm shadow-xl relative overflow-hidden ring-1 ring-border">
-                                            <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+                                        <Card className="surface-card rounded-xl overflow-hidden border-t-2 border-t-primary">
                                             <CardHeader>
                                                 <CardTitle className="text-lg flex items-center gap-2">
                                                     <CreditCard className="size-4 text-primary" />

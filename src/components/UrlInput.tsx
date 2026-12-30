@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2, ArrowRight, Loader2, ClipboardPaste, Zap } from "lucide-react";
+import { Link2, ArrowRight, Loader2, ClipboardPaste } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,57 +45,66 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
   return (
     <div className="w-full space-y-3">
       <form onSubmit={handleSubmit} className="w-full">
-        <div className="relative w-full flex items-center bg-card border border-border rounded-full p-1.5 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50 transition-all shadow-md pl-4">
-          <Link2 className="h-4 w-4 text-muted-foreground shrink-0" />
+        <div className="surface-card rounded-xl p-1.5 flex items-center gap-2 focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+          <div className="pl-2.5 flex items-center shrink-0 text-muted-foreground">
+            <Link2 className="h-4 w-4" />
+          </div>
           <input
             type="url"
-            placeholder="Paste YouTube link here..."
+            placeholder="https://youtube.com/watch?v=..."
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            className="flex-1 h-11 bg-transparent border-0 text-sm text-foreground placeholder:text-muted-foreground/75 focus:outline-none pl-3 pr-2 w-full min-w-0"
+            className="flex-1 h-10 bg-transparent border-0 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 focus:outline-none min-w-0"
             disabled={isLoading}
           />
           <Button
             type="submit"
-            className="h-11 w-11 sm:w-auto sm:px-6 rounded-full bg-primary text-primary-foreground font-bold text-sm shrink-0 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] shadow-sm flex items-center justify-center gap-2"
+            className="h-10 px-4 sm:px-5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm shrink-0 transition-colors flex items-center justify-center gap-2"
             disabled={isLoading || !url.trim() || !isValidYoutubeUrl(url)}
           >
             {isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <>
-                <Zap className="h-4 w-4 fill-current shrink-0" />
-                <span className="hidden sm:inline">Generate</span>
+                <span className="hidden sm:inline">Generate notes</span>
+                <span className="sm:hidden">Go</span>
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </>
             )}
           </Button>
         </div>
 
         {url && !isValidYoutubeUrl(url) && (
-          <p className="mt-1.5 text-xs text-destructive/80 pl-1">Please enter a valid YouTube URL</p>
+          <p className="mt-1.5 text-xs font-medium text-destructive pl-1">
+            Enter a valid YouTube watch, youtu.be, or embed URL.
+          </p>
         )}
       </form>
 
-
-      <div className="flex items-center justify-center gap-2">
-        <span className="text-sm text-muted-foreground">Auto-fetch not working?</span>
+      <div className="flex items-center justify-between flex-wrap gap-2 px-1">
+        <span className="text-xs text-muted-foreground">
+          Supports lectures, tutorials, podcasts, and essays.
+        </span>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
-            <Button variant="link" size="sm" className="h-auto p-0 text-primary">
-              <ClipboardPaste className="mr-1 h-4 w-4" />
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground hover:text-primary transition-colors underline underline-offset-4 decoration-border hover:decoration-primary"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
               Paste transcript manually
-            </Button>
+            </button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-2xl">
+          <DialogContent className="sm:max-w-2xl bg-card border-border">
             <DialogHeader>
               <DialogTitle>Paste Transcript Manually</DialogTitle>
               <DialogDescription>
-                Copy the transcript from YouTube (click "..." below video → "Show transcript") and paste it here.
+                Open the video on YouTube, click "..." below the player, select "Show transcript", and paste it below.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 pt-4">
+            <div className="space-y-4 pt-3">
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   YouTube URL
                 </label>
                 <Input
@@ -103,23 +112,23 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
                   placeholder="https://youtube.com/watch?v=..."
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  className="h-12"
+                  className="h-10 font-mono text-xs"
                 />
               </div>
               <div>
-                <label className="mb-2 block text-sm font-medium text-foreground">
-                  Transcript
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Transcript Text
                 </label>
                 <Textarea
                   placeholder="Paste the full transcript here..."
                   value={manualTranscript}
                   onChange={(e) => setManualTranscript(e.target.value)}
-                  className="min-h-[200px] resize-none"
+                  className="min-h-[200px] resize-none text-sm"
                 />
               </div>
               <Button
                 onClick={handleManualSubmit}
-                className="w-full"
+                className="w-full h-10 font-semibold"
                 disabled={!url.trim() || !manualTranscript.trim() || !isValidYoutubeUrl(url)}
               >
                 Generate Notes from Transcript

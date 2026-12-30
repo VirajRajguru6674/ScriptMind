@@ -13,8 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sparkles, Zap, Edit2, MoreVertical } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { NotificationPanel } from "@/components/NotificationPanel";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { PageHeader } from "@/components/PageHeader";
 import API_BASE_URL from "@/lib/api";
 
 interface OrganizationData {
@@ -184,146 +183,154 @@ const Organization = () => {
 
             <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/20 text-foreground">
                 <Sidebar />
-                <main className="flex-1 flex flex-col min-w-0 lg:ml-[296px]">
-                    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                        <div className="flex h-16 items-center justify-between px-6">
-                            {/* Page title shown in header row on desktop, aligned with sidebar logo */}
-                            <div className="flex items-center gap-3 pl-12 lg:pl-0">
-                                <Building2 className="w-5 h-5 text-primary" />
-                                <h1 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
-                                    Organization
-                                </h1>
-                            </div>
-                            {/* Right side controls */}
-                            <div className="flex items-center gap-2">
-                                <NotificationPanel />
-                                <ThemeToggle />
-                            </div>
-                        </div>
-                    </header>
+                <main className="flex-1 flex flex-col min-w-0 lg:ml-[280px]">
+                    <PageHeader
+                        title="Organization"
+                        section="Workspace"
+                        subtitle="Manage team seats, plans & member access"
+                        icon={Building2}
+                        badge={
+                            org?.name ? (
+                                <span className="px-2 py-0.5 rounded-full bg-muted border border-border text-foreground text-[10px] font-mono">
+                                    {org.name}
+                                </span>
+                            ) : undefined
+                        }
+                    />
 
-                    <div className="flex-1 overflow-y-auto p-4 md:p-8 max-w-5xl mx-auto w-full pb-12 animate-in fade-in duration-700 space-y-6">
+                    <div className="flex-1 overflow-y-auto p-5 md:p-8 max-w-6xl mx-auto w-full pb-12 animate-fade-in space-y-6">
 
                         {!org ? (
-                            <Card className="border-border bg-card rounded-[32px] overflow-hidden p-12 text-center space-y-8 border shadow-2xl">
-                                <div className="size-24 rounded-[32px] bg-primary/5 flex items-center justify-center border border-primary/10 mx-auto">
-                                    <Building2 className="size-12 text-primary/50" />
+                            <Card className="surface-card rounded-2xl overflow-hidden p-10 sm:p-12 text-center space-y-6 max-w-xl mx-auto mt-6">
+                                <div className="w-14 h-14 rounded-xl bg-muted border border-border flex items-center justify-center mx-auto text-primary">
+                                    <Building2 className="w-6 h-6" />
                                 </div>
-                                <div className="space-y-4">
-                                    <h2 className="text-3xl font-black text-foreground">Setup Your Organization</h2>
-                                    <p className="text-muted-foreground max-w-md mx-auto">
-                                        Create an organization to add team members and give them full access to ScriptMind AI.
+                                <div className="space-y-2">
+                                    <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">Team Workspace</p>
+                                    <h2 className="text-2xl font-bold tracking-tight text-foreground">Set up your organization</h2>
+                                    <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
+                                        Create a shared organization to invite members and manage access plans from one place.
                                     </p>
                                 </div>
-                                
+
                                 {user?.plan === 'organization' ? (
-                                    <div className="max-w-md mx-auto space-y-4">
-                                        <Input 
-                                            placeholder="Organization Name (e.g. ScriptMind School)" 
+                                    <div className="max-w-sm mx-auto space-y-3 pt-2">
+                                        <Input
+                                            placeholder="Organization name (e.g. ScriptMind School)"
                                             value={orgName}
                                             onChange={(e) => setOrgName(e.target.value)}
-                                            className="h-14 bg-background border-border rounded-2xl text-lg font-bold text-foreground placeholder:text-muted-foreground/50 focus:border-primary/50"
+                                            className="h-10 bg-background border-border rounded-lg text-sm"
                                         />
-                                        <Button 
-                                            onClick={handleCreateOrg} 
+                                        <Button
+                                            onClick={handleCreateOrg}
                                             disabled={actionLoading || !orgName.trim()}
-                                            className="w-full h-14 rounded-2xl text-lg font-bold shadow-xl shadow-primary/20"
+                                            className="w-full h-10 rounded-lg text-sm font-semibold"
                                         >
-                                            {actionLoading ? <Loader2 className="animate-spin" /> : "Create Organization"}
+                                            {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Organization"}
                                         </Button>
                                     </div>
                                 ) : (
-                                    <div className="space-y-6">
-                                        <Badge variant="outline" className="py-2 px-4 rounded-full border-amber-500/20 text-amber-500 bg-amber-500/5 font-bold uppercase tracking-widest text-[10px]">
-                                            Subscription Required
+                                    <div className="space-y-4 pt-2 border-t border-border">
+                                        <Badge variant="outline" className="py-1 px-2.5 rounded border-amber-500/25 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-mono uppercase tracking-wider text-[10px]">
+                                            Organization plan required
                                         </Badge>
-                                        <p className="text-sm text-muted-foreground">
-                                            You need an **Organization Plan** to create and manage teams.
+                                        <p className="text-xs text-muted-foreground">
+                                            Upgrade to an Organization plan to create and manage teams.
                                         </p>
-                                        <Button variant="outline" className="h-12 px-8 rounded-xl border-border hover:bg-muted" asChild>
-                                            <a href="/pricing">View Plans</a>
+                                        <Button variant="outline" className="h-10 px-6 rounded-lg font-semibold text-sm" asChild>
+                                            <a href="/pricing">View plans</a>
                                         </Button>
                                     </div>
                                 )}
                             </Card>
                         ) : (
-                            <div className="grid grid-cols-1 gap-8">
-                                {/* Org Info Card */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                    <Card className="md:col-span-2 border-border bg-card rounded-3xl border shadow-sm">
-                                        <CardHeader className="p-8 pb-4">
-                                            <CardTitle className="text-2xl font-black text-foreground flex items-center gap-3">
-                                                {org.name}
-                                                <Badge className="bg-primary/20 text-primary border-primary/20">Organization</Badge>
-                                            </CardTitle>
-                                            <CardDescription className="text-muted-foreground font-medium">Owned by {org.owner_name}</CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="p-8 pt-4 space-y-6">
-                                            <div className="grid grid-cols-2 gap-4">
-                                                <div className="p-6 rounded-2xl bg-secondary/30 border border-border/50 space-y-2">
-                                                    <div className="flex items-center gap-2 text-primary">
-                                                        <Users className="size-4" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest">Active Members</span>
-                                                    </div>
-                                                    <div className="text-3xl font-black text-foreground">{members.length} / {org.max_members}</div>
+                            <div className="space-y-6">
+                                {/* Org Info + Invite Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                    <Card className="md:col-span-2 surface-card rounded-xl">
+                                        <CardHeader className="p-6 pb-4 border-b border-border">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="space-y-1">
+                                                    <CardTitle className="text-xl font-bold tracking-tight text-foreground">
+                                                        {org.name}
+                                                    </CardTitle>
+                                                    <CardDescription className="text-xs text-muted-foreground">
+                                                        Owned by {org.owner_name}
+                                                    </CardDescription>
                                                 </div>
-                                                <div className="p-6 rounded-2xl bg-secondary/30 border border-border/50 space-y-2">
-                                                    <div className="flex items-center gap-2 text-green-500">
-                                                        <CheckCircle2 className="size-4" />
-                                                        <span className="text-[10px] font-black uppercase tracking-widest">Subscription</span>
+                                                <Badge variant="outline" className="font-mono text-[10px] uppercase tracking-wider bg-primary/10 text-primary border-primary/25">
+                                                    Organization
+                                                </Badge>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="p-6">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="p-4 rounded-lg bg-muted/50 border border-border space-y-1.5">
+                                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                                        <Users className="w-3.5 h-3.5 text-primary" />
+                                                        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider">Active Members</span>
                                                     </div>
-                                                    <div className="text-xl font-black text-foreground">Active (Expert)</div>
+                                                    <div className="text-2xl font-bold text-foreground tabular-nums">
+                                                        {members.length} <span className="text-sm font-medium text-muted-foreground">/ {org.max_members}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="p-4 rounded-lg bg-muted/50 border border-border space-y-1.5">
+                                                    <div className="flex items-center gap-1.5 text-muted-foreground">
+                                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider">Status</span>
+                                                    </div>
+                                                    <div className="text-lg font-bold text-foreground">Active · Expert</div>
                                                 </div>
                                             </div>
                                         </CardContent>
                                     </Card>
 
                                     {isOwner && (
-                                        <Card className="border-border bg-card rounded-3xl border flex flex-col justify-center p-8 space-y-6">
-                                            <div className="space-y-2">
-                                                <h3 className="text-xl font-black text-foreground">Add Member</h3>
+                                        <Card className="surface-card rounded-xl p-6 space-y-4">
+                                            <div className="space-y-1">
+                                                <h3 className="text-sm font-bold text-foreground">Add member</h3>
                                                 <p className="text-xs text-muted-foreground leading-relaxed">
-                                                    Invite a user by their email to share organization benefits.
+                                                    Invite a user by email to share organization access.
                                                 </p>
                                             </div>
                                             <div className="space-y-3">
                                                 <div className="relative">
-                                                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                                                    <Input 
+                                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                                                    <Input
                                                         placeholder="user@example.com"
                                                         value={newMemberEmail}
                                                         onChange={(e) => setNewMemberEmail(e.target.value)}
-                                                        className="h-12 bg-background border-border rounded-xl pl-10 text-sm"
+                                                        className="h-9 bg-background border-border rounded-lg pl-9 text-xs"
                                                     />
                                                 </div>
-                                                <div className="grid grid-cols-1 gap-2">
-                                                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Select Access Tier</span>
+                                                <div className="space-y-1">
+                                                    <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Access Tier</span>
                                                     <Select value={selectedPlan} onValueChange={(v: any) => setSelectedPlan(v)}>
-                                                        <SelectTrigger className="h-12 bg-background border-border rounded-xl font-bold">
+                                                        <SelectTrigger className="h-9 bg-background border-border rounded-lg text-xs font-medium">
                                                             <SelectValue />
                                                         </SelectTrigger>
-                                                        <SelectContent className="border-border">
-                                                            <SelectItem value="pro" className="font-bold">
+                                                        <SelectContent>
+                                                            <SelectItem value="pro" className="text-xs font-medium">
                                                                 <div className="flex items-center gap-2">
-                                                                    <Zap className="size-3 text-amber-500" />
+                                                                    <Zap className="w-3.5 h-3.5 text-amber-500" />
                                                                     <span>Pro Tier</span>
                                                                 </div>
                                                             </SelectItem>
-                                                            <SelectItem value="expert" className="font-bold">
+                                                            <SelectItem value="expert" className="text-xs font-medium">
                                                                 <div className="flex items-center gap-2">
-                                                                    <Sparkles className="size-3 text-purple-500" />
+                                                                    <Sparkles className="w-3.5 h-3.5 text-primary" />
                                                                     <span>Expert Tier</span>
                                                                 </div>
                                                             </SelectItem>
                                                         </SelectContent>
                                                     </Select>
                                                 </div>
-                                                <Button 
+                                                <Button
                                                     onClick={handleAddMember}
                                                     disabled={actionLoading || !newMemberEmail.trim()}
-                                                    className="w-full h-12 rounded-xl font-bold flex gap-2"
+                                                    className="w-full h-9 rounded-lg font-semibold text-xs gap-1.5"
                                                 >
-                                                    {actionLoading ? <Loader2 className="size-4 animate-spin" /> : <><UserPlus className="size-4" /> Add Member</>}
+                                                    {actionLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <><UserPlus className="w-3.5 h-3.5" /> Add member</>}
                                                 </Button>
                                             </div>
                                         </Card>
@@ -331,38 +338,42 @@ const Organization = () => {
                                 </div>
 
                                 {/* Members Table */}
-                                <Card className="border-border bg-card rounded-3xl overflow-hidden border shadow-sm">
-                                    <CardHeader className="p-8 border-b border-border/50">
-                                        <CardTitle className="text-xl font-black text-foreground">Team Members</CardTitle>
+                                <Card className="surface-card rounded-xl overflow-hidden">
+                                    <CardHeader className="px-6 py-4 border-b border-border bg-muted/35">
+                                        <CardTitle className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                                            Team Members ({members.length})
+                                        </CardTitle>
                                     </CardHeader>
                                     <Table>
-                                        <TableHeader className="bg-muted/10">
-                                            <TableRow className="border-border/50 hover:bg-transparent">
-                                                <TableHead className="py-5 pl-8 text-[10px] font-black uppercase tracking-widest text-muted-foreground">User</TableHead>
-                                                <TableHead className="py-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Plan</TableHead>
-                                                <TableHead className="py-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Role</TableHead>
-                                                <TableHead className="py-5 text-[10px] font-black uppercase tracking-widest text-muted-foreground text-right pr-8">Actions</TableHead>
+                                        <TableHeader>
+                                            <TableRow className="border-border hover:bg-transparent">
+                                                <TableHead className="py-3 pl-6 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">User</TableHead>
+                                                <TableHead className="py-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">Plan</TableHead>
+                                                <TableHead className="py-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground">Role</TableHead>
+                                                <TableHead className="py-3 text-[11px] font-mono uppercase tracking-wider text-muted-foreground text-right pr-6">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {members.map((member) => (
-                                                <TableRow key={member.id} className="border-border/30 hover:bg-muted/30 transition-colors">
-                                                    <TableCell className="py-5 pl-8">
-                                                        <div className="flex items-center gap-4">
-                                                            <div className="size-10 rounded-full bg-secondary border border-border overflow-hidden">
-                                                                <img src={member.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${member.username}`} alt="" />
+                                                <TableRow key={member.id} className="border-border hover:bg-muted/35 transition-colors">
+                                                    <TableCell className="py-3.5 pl-6">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="w-9 h-9 rounded-lg bg-muted border border-border overflow-hidden shrink-0">
+                                                                <img src={member.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${member.username}`} alt="" className="w-full h-full object-cover" />
                                                             </div>
-                                                            <div>
-                                                                <div className="font-bold text-foreground">{member.username}</div>
-                                                                <div className="text-xs text-muted-foreground">{member.email}</div>
+                                                            <div className="min-w-0">
+                                                                <div className="text-sm font-semibold text-foreground truncate">{member.username}</div>
+                                                                <div className="text-xs text-muted-foreground truncate">{member.email}</div>
                                                             </div>
                                                         </div>
                                                     </TableCell>
                                                     <TableCell>
-                                                        <Badge 
-                                                            variant="outline" 
-                                                            className={`font-black uppercase tracking-tighter text-[9px] border-0 px-2 py-0.5 rounded-md ${
-                                                                member.plan === 'expert' ? 'bg-purple-500/10 text-purple-500' : 'bg-amber-500/10 text-amber-500'
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={`font-mono uppercase tracking-wider text-[10px] px-2 py-0.5 rounded ${
+                                                                member.plan === 'expert'
+                                                                    ? 'bg-primary/10 text-primary border-primary/25'
+                                                                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
                                                             }`}
                                                         >
                                                             {member.plan || 'pro'}
@@ -370,46 +381,44 @@ const Organization = () => {
                                                     </TableCell>
                                                     <TableCell>
                                                         {member.id === org.owner_id ? (
-                                                            <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 flex gap-1 w-fit">
-                                                                <Shield className="size-3" /> Owner
+                                                            <Badge variant="outline" className="bg-muted text-foreground border-border font-mono text-[10px] uppercase tracking-wider inline-flex items-center gap-1 w-fit">
+                                                                <Shield className="w-3 h-3 text-primary" /> Owner
                                                             </Badge>
                                                         ) : (
-                                                            <Badge variant="outline" className="border-border text-muted-foreground">Member</Badge>
+                                                            <Badge variant="outline" className="border-border text-muted-foreground font-mono text-[10px] uppercase tracking-wider">Member</Badge>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell className="text-right pr-8">
+                                                    <TableCell className="text-right pr-6">
                                                         {isOwner && member.id !== user?.id && (
-                                                            <div className="flex items-center justify-end gap-2">
-                                                                <DropdownMenu>
-                                                                    <DropdownMenuTrigger asChild>
-                                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-muted">
-                                                                            <MoreVertical className="size-4 text-muted-foreground" />
-                                                                        </Button>
-                                                                    </DropdownMenuTrigger>
-                                                                    <DropdownMenuContent align="end" className="border-border w-48">
-                                                                        <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Subscription Plan</DropdownMenuLabel>
-                                                                        <DropdownMenuItem 
-                                                                            onClick={() => handleUpdateMemberPlan(member.id, 'pro')}
-                                                                            className="flex items-center gap-2 font-bold focus:bg-muted"
-                                                                        >
-                                                                            <Zap className="size-3 text-amber-500" /> Pro Tier
-                                                                        </DropdownMenuItem>
-                                                                        <DropdownMenuItem 
-                                                                            onClick={() => handleUpdateMemberPlan(member.id, 'expert')}
-                                                                            className="flex items-center gap-2 font-bold focus:bg-muted"
-                                                                        >
-                                                                            <Sparkles className="size-3 text-purple-500" /> Expert Tier
-                                                                        </DropdownMenuItem>
-                                                                        <DropdownMenuSeparator />
-                                                                        <DropdownMenuItem 
-                                                                            onClick={() => handleRemoveMember(member.id)}
-                                                                            className="flex items-center gap-2 font-bold text-destructive focus:bg-destructive/10"
-                                                                        >
-                                                                            <Trash2 className="size-3" /> Remove Member
-                                                                        </DropdownMenuItem>
-                                                                    </DropdownMenuContent>
-                                                                </DropdownMenu>
-                                                            </div>
+                                                            <DropdownMenu>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg hover:bg-muted">
+                                                                        <MoreVertical className="w-4 h-4 text-muted-foreground" />
+                                                                    </Button>
+                                                                </DropdownMenuTrigger>
+                                                                <DropdownMenuContent align="end" className="w-44">
+                                                                    <DropdownMenuLabel className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Change Plan</DropdownMenuLabel>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => handleUpdateMemberPlan(member.id, 'pro')}
+                                                                        className="flex items-center gap-2 text-xs font-medium cursor-pointer"
+                                                                    >
+                                                                        <Zap className="w-3.5 h-3.5 text-amber-500" /> Pro Tier
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => handleUpdateMemberPlan(member.id, 'expert')}
+                                                                        className="flex items-center gap-2 text-xs font-medium cursor-pointer"
+                                                                    >
+                                                                        <Sparkles className="w-3.5 h-3.5 text-primary" /> Expert Tier
+                                                                    </DropdownMenuItem>
+                                                                    <DropdownMenuSeparator />
+                                                                    <DropdownMenuItem
+                                                                        onClick={() => handleRemoveMember(member.id)}
+                                                                        className="flex items-center gap-2 text-xs font-medium text-destructive focus:text-destructive cursor-pointer"
+                                                                    >
+                                                                        <Trash2 className="w-3.5 h-3.5" /> Remove Member
+                                                                    </DropdownMenuItem>
+                                                                </DropdownMenuContent>
+                                                            </DropdownMenu>
                                                         )}
                                                     </TableCell>
                                                 </TableRow>

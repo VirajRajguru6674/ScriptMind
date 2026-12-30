@@ -1,18 +1,14 @@
-
 import { Helmet } from "react-helmet-async";
 import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import PricingTable, { Plan } from '@/components/ui/modern-pricing-table';
 import { useAuth } from "@/context/AuthContext";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { NotificationPanel } from "@/components/NotificationPanel";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { Sparkles } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { CreditCard } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StretchTabs } from "@/components/ui/stretch-tabs";
 import API_BASE_URL from "@/lib/api";
 
-// Sample pricing data
 const Pricing = () => {
     const [prices, setPrices] = useState({
         pro_monthly: 999,
@@ -46,15 +42,13 @@ const Pricing = () => {
 
     const getButtonText = (planName: string, defaultText: string, planType: 'individual' | 'org', interval: 'monthly' | 'quarterly' | 'yearly') => {
         if (!user) return defaultText;
-        
+
         const currentPlan = (user.plan || 'free').toLowerCase();
         const thisPlan = planName.toLowerCase();
         const userHasOrg = !!user.org_id;
         const userCycle = (user.billing_cycle || 'monthly').toLowerCase();
 
-        // If user has org, they only match org plans
         if (userHasOrg && planType === 'individual') return defaultText;
-        // If user has no org, they only match individual plans
         if (!userHasOrg && planType === 'org') return defaultText;
 
         if (currentPlan === thisPlan && userCycle === interval) return "Current Plan";
@@ -63,7 +57,7 @@ const Pricing = () => {
 
     const isCurrentPlan = (planName: string, planType: 'individual' | 'org', interval: 'monthly' | 'quarterly' | 'yearly') => {
         if (!user) return false;
-        
+
         const currentPlan = (user.plan || 'free').toLowerCase();
         const thisPlan = planName.toLowerCase();
         const userHasOrg = !!user.org_id;
@@ -83,15 +77,15 @@ const Pricing = () => {
         {
             title: "Free",
             price: { monthly: 0, yearly: 0, quarterly: 0 },
-            description: "Essential tools for casual learners",
+            description: "Essential tools for casual learners.",
             features: [
                 "5 AI-powered notes/mo",
-                "Standard GPT-3.5 Summaries",
-                "720p Video downloads",
-                "PDF Exports with watermarks",
+                "Standard GPT-3.5 summaries",
+                "720p video downloads",
+                "PDF exports with watermarks",
                 "Public community access"
             ],
-            ctaText: getButtonText("Free", "Start Learning", 'individual', 'monthly'),
+            ctaText: getButtonText("Free", "Start free", 'individual', 'monthly'),
             ctaHref: "/checkout?plan=Free&price=0&interval=month",
             isFeatured: false,
             disabled: isCurrentPlan("Free", 'individual', 'monthly')
@@ -103,16 +97,16 @@ const Pricing = () => {
                 yearly: prices.pro_yearly,
                 quarterly: 0
             },
-            description: "Enhanced learning for power students",
+            description: "Built for students studying every week.",
             features: [
                 "100 AI-powered notes/mo",
-                "Advanced GPT-4/Gemini Pro",
-                "Interactive Flashcards",
+                "Advanced GPT-4 / Gemini Pro",
+                "Interactive flashcards",
                 "1080p Full HD downloads",
                 "Priority note processing",
                 "No PDF watermarks"
             ],
-            ctaText: getButtonText("Pro", "Go Pro", 'individual', individualInterval),
+            ctaText: getButtonText("Pro", "Upgrade to Pro", 'individual', individualInterval),
             ctaHref: `/checkout?plan=Pro&price=${individualInterval === 'monthly' ? prices.pro_monthly : prices.pro_yearly}&interval=${individualInterval === 'monthly' ? 'month' : 'year'}`,
             isFeatured: true,
             disabled: isCurrentPlan("Pro", 'individual', individualInterval)
@@ -124,16 +118,16 @@ const Pricing = () => {
                 yearly: prices.expert_yearly,
                 quarterly: 0
             },
-            description: "Ultimate suite for researchers & creators",
+            description: "Full capacity for researchers and creators.",
             features: [
                 "500 AI-powered notes/mo",
-                "Custom Mindmaps & Diagrams",
+                "Custom mindmaps & diagrams",
                 "4K Ultra HD downloads",
                 "Full Playlist Downloader",
-                "Custom AI Tone & Detail",
-                "24/7 Dedicated support"
+                "Custom AI tone & detail",
+                "24/7 dedicated support"
             ],
-            ctaText: getButtonText("Expert", "Buy Expert", 'individual', individualInterval),
+            ctaText: getButtonText("Expert", "Upgrade to Expert", 'individual', individualInterval),
             ctaHref: `/checkout?plan=Expert&price=${individualInterval === 'monthly' ? prices.expert_monthly : prices.expert_yearly}&interval=${individualInterval === 'monthly' ? 'month' : 'year'}`,
             isFeatured: false,
             disabled: isCurrentPlan("Expert", 'individual', individualInterval)
@@ -146,15 +140,15 @@ const Pricing = () => {
                 quarterly: prices.pro_quarterly,
                 yearly: prices.pro_yearly
             },
-            description: "Advanced tools for small departments",
+            description: "Shared workspace for departments and cohorts.",
             features: [
-                "Team-wide AI Notes",
-                "Admin Analytics Dashboard",
-                "Shared Class Folders",
-                "Standard API Access",
-                "Priority Support"
+                "Team-wide AI notes",
+                "Admin analytics dashboard",
+                "Shared class folders",
+                "Standard API access",
+                "Priority support"
             ],
-            ctaText: getButtonText("Pro", "Get Started", 'org', orgInterval),
+            ctaText: getButtonText("Pro", "Get started", 'org', orgInterval),
             ctaHref: `/checkout?plan=Pro&price=${orgInterval === 'quarterly' ? prices.pro_quarterly : prices.pro_yearly}&interval=${orgInterval === 'quarterly' ? 'quarter' : 'year'}&type=org`,
             isFeatured: false,
             disabled: isCurrentPlan("Pro", 'org', orgInterval)
@@ -166,15 +160,15 @@ const Pricing = () => {
                 quarterly: prices.expert_quarterly,
                 yearly: prices.expert_yearly
             },
-            description: "Full research suite for universities",
+            description: "Institution-wide suite for universities.",
             features: [
-                "All Expert Plan features",
-                "LMS Integration (Canvas/Moodle)",
-                "Bulk Student Onboarding",
-                "Advanced Security SSO",
-                "Dedicated Account Manager"
+                "All Expert plan features",
+                "LMS integration (Canvas / Moodle)",
+                "Bulk student onboarding",
+                "Enterprise SSO security",
+                "Dedicated account manager"
             ],
-            ctaText: getButtonText("Expert", "Get Started", 'org', orgInterval),
+            ctaText: getButtonText("Expert", "Get started", 'org', orgInterval),
             ctaHref: `/checkout?plan=Expert&price=${orgInterval === 'quarterly' ? prices.expert_quarterly : prices.expert_yearly}&interval=${orgInterval === 'quarterly' ? 'quarter' : 'year'}&type=org`,
             isFeatured: true,
             disabled: isCurrentPlan("Expert", 'org', orgInterval)
@@ -186,125 +180,106 @@ const Pricing = () => {
     return (
         <>
             <Helmet>
-                <title>Pricing - ScriptMind</title>
+                <title>Pricing — ScriptMind</title>
             </Helmet>
 
-            <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/20">
+            <div className="flex h-screen bg-background overflow-hidden selection:bg-primary/15">
                 <Sidebar />
-                <main className="flex-1 flex flex-col min-w-0 lg:ml-[296px]">
-                    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                        <div className="flex h-16 items-center justify-between px-6">
-                            {/* Page title shown in header row on desktop, aligned with sidebar logo */}
-                            <div className="flex items-center gap-3 pl-12 lg:pl-0">
-                                <Sparkles className="w-5 h-5 text-primary" />
-                                <h1 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
-                                    Pricing Plans
-                                </h1>
-                            </div>
-                            {/* Right side controls */}
-                            <div className="flex items-center gap-2">
-                                <NotificationPanel />
-                                <ThemeToggle />
-                            </div>
-                        </div>
-                    </header>
+                <main className="flex-1 flex flex-col min-w-0 lg:ml-[280px]">
+                    <PageHeader
+                        title="Pricing"
+                        section="Billing"
+                        subtitle="Flexible plans for learners & teams"
+                        icon={CreditCard}
+                    />
 
-                    <div className="flex-1 overflow-y-auto p-4 md:p-8 max-w-7xl mx-auto w-full pb-12 animate-fade-in space-y-12">
-                        
-                        {/* Main Category Tabs */}
-                        <div className="flex flex-col items-center gap-8">
-                            <div className="text-center space-y-4">
-                                <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-foreground tracking-tight">Choose Your Plan</h1>
-                                <p className="text-muted-foreground text-sm sm:text-base md:text-lg max-w-2xl px-4 sm:px-0">Select the perfect subscription for your learning journey.</p>
-                            </div>
+                    <div className="flex-1 overflow-y-auto px-5 py-10 md:px-10 md:py-14">
+                        <div className="max-w-6xl mx-auto w-full space-y-10 pb-12 animate-fade-in">
+                            {/* Heading & Controls */}
+                            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-border pb-8">
+                                <div className="space-y-2.5 max-w-xl">
+                                    <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">
+                                        Plans &amp; Billing
+                                    </p>
+                                    <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-[-0.03em]">
+                                        Simple,{" "}
+                                        <span className="font-serif italic font-normal text-primary">
+                                            predictable
+                                        </span>{" "}
+                                        pricing.
+                                    </h2>
+                                    <p className="text-sm text-muted-foreground leading-relaxed">
+                                        Pick the plan that matches your study pace or team size. Switch or cancel anytime.
+                                    </p>
+                                </div>
 
-                            <div className="flex bg-secondary/60 border border-border/40 p-1.5 rounded-2xl w-full max-w-[400px] shadow-sm">
-                                <button
-                                    onClick={() => setCategory("individuals")}
-                                    className={cn(
-                                        "flex-1 py-2.5 text-center rounded-xl font-bold text-sm sm:text-base transition-all duration-200",
-                                        category === "individuals"
-                                            ? "bg-background text-foreground shadow-md"
-                                            : "text-muted-foreground hover:text-foreground"
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                                    {/* Category Toggle */}
+                                    <StretchTabs<"individuals" | "organizations">
+                                        size="md"
+                                        showAccentBar
+                                        value={category}
+                                        onValueChange={setCategory}
+                                        ariaLabel="Plan category"
+                                        className="rounded-lg"
+                                        items={[
+                                            { id: "individuals", label: "Individuals" },
+                                            { id: "organizations", label: "Organizations" },
+                                        ]}
+                                    />
+
+                                    {/* Billing Cycle Toggle */}
+                                    {category === "individuals" ? (
+                                        <StretchTabs<"monthly" | "yearly">
+                                            size="md"
+                                            showAccentBar
+                                            value={individualInterval}
+                                            onValueChange={setIndividualInterval}
+                                            ariaLabel="Individual billing interval"
+                                            className="rounded-lg"
+                                            items={[
+                                                { id: "monthly", label: "Monthly" },
+                                                {
+                                                    id: "yearly",
+                                                    label: "Yearly",
+                                                    badge: (
+                                                        <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                                                            −20%
+                                                        </span>
+                                                    ),
+                                                },
+                                            ]}
+                                        />
+                                    ) : (
+                                        <StretchTabs<"quarterly" | "yearly">
+                                            size="md"
+                                            showAccentBar
+                                            value={orgInterval}
+                                            onValueChange={setOrgInterval}
+                                            ariaLabel="Organization billing interval"
+                                            className="rounded-lg"
+                                            items={[
+                                                { id: "quarterly", label: "Quarterly" },
+                                                {
+                                                    id: "yearly",
+                                                    label: "Yearly",
+                                                    badge: (
+                                                        <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                                                            SAVE
+                                                        </span>
+                                                    ),
+                                                },
+                                            ]}
+                                        />
                                     )}
-                                >
-                                    Individuals
-                                </button>
-                                <button
-                                    onClick={() => setCategory("organizations")}
-                                    className={cn(
-                                        "flex-1 py-2.5 text-center rounded-xl font-bold text-sm sm:text-base transition-all duration-200",
-                                        category === "organizations"
-                                            ? "bg-background text-foreground shadow-md"
-                                            : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                >
-                                    Organizations
-                                </button>
+                                </div>
                             </div>
 
-                            {/* Sub Tabs based on category */}
-                            <div className="flex items-center gap-4">
-                                {category === "individuals" ? (
-                                    <div className="flex bg-secondary/50 border border-border/20 p-1 rounded-xl shadow-inner">
-                                        <button
-                                            onClick={() => setIndividualInterval("monthly")}
-                                            className={cn(
-                                                "px-5 py-1.5 rounded-lg font-bold text-xs sm:text-sm transition-all",
-                                                individualInterval === "monthly"
-                                                    ? "bg-background text-foreground shadow-sm"
-                                                    : "text-muted-foreground hover:text-foreground"
-                                            )}
-                                        >
-                                            Monthly
-                                        </button>
-                                        <button
-                                            onClick={() => setIndividualInterval("yearly")}
-                                            className={cn(
-                                                "px-5 py-1.5 rounded-lg font-bold text-xs sm:text-sm flex items-center gap-2 transition-all",
-                                                individualInterval === "yearly"
-                                                    ? "bg-background text-foreground shadow-sm"
-                                                    : "text-muted-foreground hover:text-foreground"
-                                            )}
-                                        >
-                                            Yearly
-                                            <Badge className="bg-green-500/10 text-green-500 border-0 text-[10px] h-4 px-1.5">Save 20%</Badge>
-                                        </button>
-                                    </div>
-                                ) : (
-                                    <div className="flex bg-secondary/50 border border-border/20 p-1 rounded-xl shadow-inner">
-                                        <button
-                                            onClick={() => setOrgInterval("quarterly")}
-                                            className={cn(
-                                                "px-5 py-1.5 rounded-lg font-bold text-xs sm:text-sm transition-all",
-                                                orgInterval === "quarterly"
-                                                    ? "bg-background text-foreground shadow-sm"
-                                                    : "text-muted-foreground hover:text-foreground"
-                                            )}
-                                        >
-                                            Quarterly
-                                        </button>
-                                        <button
-                                            onClick={() => setOrgInterval("yearly")}
-                                            className={cn(
-                                                "px-5 py-1.5 rounded-lg font-bold text-xs sm:text-sm flex items-center gap-2 transition-all",
-                                                orgInterval === "yearly"
-                                                    ? "bg-background text-foreground shadow-sm"
-                                                    : "text-muted-foreground hover:text-foreground"
-                                            )}
-                                        >
-                                            Yearly
-                                            <Badge className="bg-green-500/10 text-green-500 border-0 text-[10px] h-4 px-1.5">Best Value</Badge>
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
+                            <PricingTable
+                                plans={plans}
+                                interval={category === "individuals" ? individualInterval : orgInterval}
+                            />
                         </div>
-
-                        <PricingTable 
-                            plans={plans} 
-                            interval={category === "individuals" ? individualInterval : orgInterval}
-                        />
                     </div>
                 </main>
             </div>

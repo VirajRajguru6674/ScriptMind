@@ -1,18 +1,29 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
-import { FileText, Sparkles, Youtube, ExternalLink, PlayCircle, Loader2, Clock, RefreshCw, ArrowRight, ChevronUp, ChevronDown } from "lucide-react";
+import {
+  FileText,
+  Youtube,
+  ExternalLink,
+  PlayCircle,
+  Loader2,
+  Clock,
+  RefreshCw,
+  ChevronUp,
+  ChevronDown,
+  BookOpen,
+} from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { UrlInput } from "@/components/UrlInput";
 import { VideoPreview } from "@/components/VideoPreview";
 import { NotesDisplay, type NotesDisplayHandle } from "@/components/NotesDisplay";
+import { HeroShowcase, HeroBackdrop } from "@/components/HeroShowcase";
+import { useHeroShowcase } from "@/lib/heroMediaStore";
 import { useAuth } from "@/context/AuthContext";
 import { useNotes } from "@/context/NotesContext";
 import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import API_BASE_URL from "@/lib/api";
-
-import { StudyTimer } from "@/components/StudyTimer";
-import { SessionStats } from "@/components/SessionStats";
 
 interface Recommendation {
   title: string;
@@ -22,6 +33,24 @@ interface Recommendation {
   query: string;
 }
 
+const workflowSteps = [
+  {
+    step: "01",
+    title: "Paste link",
+    detail: "Any public YouTube lecture, tutorial, or talk.",
+  },
+  {
+    step: "02",
+    title: "Structure",
+    detail: "Transcripts distilled into sections & takeaways.",
+  },
+  {
+    step: "03",
+    title: "Retain",
+    detail: "Flashcards, quizzes, mind maps, and Q&A.",
+  },
+];
+
 const Index = () => {
   const {
     videoInfo,
@@ -30,8 +59,14 @@ const Index = () => {
     isLoadingNotes,
     processVideo,
     reset,
-    loadHistoryItem
+    loadHistoryItem,
   } = useNotes();
+  const { config: heroConfig, resolvedUrls: heroMediaUrls } = useHeroShowcase();
+  const hasHeroMedia = heroConfig.items.some((i) => !!heroMediaUrls[i.id]);
+  const isHomeHeroEmpty = !videoInfo && !notes && !isLoadingVideo && !isLoadingNotes;
+  const isWholeScreenBackdrop = isHomeHeroEmpty && heroConfig.scale === "whole" && hasHeroMedia;
+  const isFullHeroBackdrop = isHomeHeroEmpty && heroConfig.scale === "fullscreen" && hasHeroMedia;
+  const isAnyBackdrop = isWholeScreenBackdrop || isFullHeroBackdrop;
 
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [isLoadingRecs, setIsLoadingRecs] = useState(false);
@@ -41,26 +76,24 @@ const Index = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const wordCount = notes ? notes.split(/\s+/).length : 0;
-
   const fetchRecs = useCallback(async () => {
     if (!videoInfo?.title && !notes) return;
 
     setIsLoadingRecs(true);
     try {
       const response = await fetch(`${API_BASE_URL}/recommendations`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          videoTitle: videoInfo?.title || 'Study Session',
-          notes: notes
-        })
+          videoTitle: videoInfo?.title || "Study Session",
+          notes: notes,
+        }),
       });
-      if (!response.ok) throw new Error('Failed to fetch recommendations');
+      if (!response.ok) throw new Error("Failed to fetch recommendations");
       const data = await response.json();
       setRecommendations(data.recommendations || []);
     } catch (error) {
-      console.error('Failed to fetch recommendations:', error);
+      console.error("Failed to fetch recommendations:", error);
       toast({
         variant: "destructive",
         title: "Error",
@@ -77,401 +110,327 @@ const Index = () => {
     }
   }, [notes, fetchRecs]);
 
-  const handleSubmit = async (url: string) => {
+  const handleSubmit = async (url: string, manualTranscript?: string) => {
     if (!isAuthenticated) {
       navigate("/login");
       return;
     }
-    await processVideo(url);
-    setHistoryTrigger(prev => prev + 1);
+    await processVideo(url, manualTranscript);
+    setHistoryTrigger((prev) => prev + 1);
   };
 
   const relatedScrollRef = useRef<HTMLDivElement>(null);
-  const scrollUp = () => relatedScrollRef.current?.scrollBy({ top: -200, behavior: 'smooth' });
-  const scrollDown = () => relatedScrollRef.current?.scrollBy({ top: 200, behavior: 'smooth' });
+  const scrollUp = () =>
+    relatedScrollRef.current?.scrollBy({ top: -200, behavior: "smooth" });
+  const scrollDown = () =>
+    relatedScrollRef.current?.scrollBy({ top: 200, behavior: "smooth" });
 
   return (
     <>
       <Helmet>
-        <title>ScriptMind - AI Video Intelligence</title>
+        <title>ScriptMind — Structured YouTube Study Notes</title>
         <meta
           name="description"
-          content="Transform YouTube videos into beginner-friendly study notes with AI."
+          content="Transform YouTube videos into structured study notes, flashcards, and quizzes."
         />
       </Helmet>
 
-      <div className="min-h-screen bg-background font-sans selection:bg-primary/20 relative text-foreground overflow-hidden transition-colors duration-300">
+      <div className="min-h-screen bg-background font-sans selection:bg-primary/15 text-foreground transition-colors duration-200">
         <Sidebar
           onHistorySelect={loadHistoryItem}
           refreshTrigger={historyTrigger}
           onNewNote={reset}
+          glassBackdrop={isWholeScreenBackdrop}
         />
 
+        {/* Whole-viewport cinema backdrop (covers behind both Sidebar and Main) */}
+        {isWholeScreenBackdrop && (
+          <HeroBackdrop config={heroConfig} resolvedUrls={heroMediaUrls} fixed />
+        )}
 
+        <main className="lg:pl-[280px] pt-14 lg:pt-0 relative z-10">
+          {isHomeHeroEmpty ? (
+            <div className="relative min-h-screen flex items-center px-5 py-10 sm:px-8 lg:px-14 overflow-hidden">
+              {/* Full-hero backdrop (covers main homepage area edge-to-edge) */}
+              {isFullHeroBackdrop && (
+                <HeroBackdrop config={heroConfig} resolvedUrls={heroMediaUrls} />
+              )}
+              {!isAnyBackdrop && (
+                <div
+                  className="pointer-events-none absolute inset-0 bg-grid-paper opacity-55 dark:opacity-35"
+                  style={{
+                    maskImage:
+                      "radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 100%)",
+                    WebkitMaskImage:
+                      "radial-gradient(ellipse 80% 70% at 50% 40%, #000 35%, transparent 100%)",
+                  }}
+                />
+              )}
 
-        <main className="lg:pl-[280px] pt-14 lg:pt-0">
-          {(!videoInfo && !notes && !isLoadingVideo && !isLoadingNotes) ? (
-            <div className="relative min-h-screen flex items-center justify-center overflow-hidden px-4 py-10 sm:px-6 sm:py-12 lg:px-12">
-              {/* Aurora Background */}
-              <div className="absolute top-[-20%] right-[-10%] w-[400px] sm:w-[600px] h-[400px] sm:h-[600px] bg-primary/10 rounded-full blur-[120px] mix-blend-screen pointer-events-none" />
-              <div className="absolute bottom-[-10%] left-[-10%] w-[300px] sm:w-[500px] h-[300px] sm:h-[500px] bg-purple-500/10 rounded-full blur-[100px] mix-blend-screen pointer-events-none" />
-
-              <div className="relative z-10 w-full max-w-7xl mx-auto">
-                <div className="grid lg:grid-cols-2 gap-10 lg:gap-20 items-center">
-
-                  {/* Left Column: Content */}
-                  <div className="flex flex-col items-start text-left space-y-6 sm:space-y-8 animate-fade-in relative z-20">
-                    <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter leading-[1.05] text-foreground mt-2 sm:mt-4">
-                      Understand{" "}
-                      <span className="block text-transparent bg-clip-text bg-gradient-to-r from-primary via-purple-400 to-indigo-400 drop-shadow-[0_0_40px_rgba(168,85,247,0.3)]">
-                        YouTube Videos.
-                      </span>
-                    </h1>
-
-                    <p className="text-base sm:text-lg lg:text-xl text-muted-foreground leading-relaxed max-w-lg font-medium">
-                      Don't waste time watching long videos. Paste a YouTube link below and get easy-to-read notes instantly.
-                    </p>
-
-                    <div className="w-full max-w-lg">
-                      <UrlInput onSubmit={handleSubmit} isLoading={isLoadingVideo || isLoadingNotes} />
-
-                      {/* How it works simple steps */}
-                      <div className="mt-6 pt-5 border-t border-border">
-                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-3">How it works:</p>
-                        <div className="flex flex-col gap-2.5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-5 h-5 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-black shrink-0 border border-primary/20">1</div>
-                            <span className="text-sm text-foreground/80 font-medium">Copy any YouTube video link.</span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <div className="w-5 h-5 rounded-full bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center text-[10px] font-black shrink-0 border border-purple-500/20">2</div>
-                            <span className="text-sm text-foreground/80 font-medium">Paste it in the box above.</span>
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <div className="w-5 h-5 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-[10px] font-black shrink-0 border border-indigo-500/20">3</div>
-                            <span className="text-sm text-foreground/80 font-medium">Read your AI-generated notes!</span>
-                          </div>
-                        </div>
+              <div
+                className={cn(
+                  "relative z-10 w-full max-w-6xl mx-auto",
+                  isAnyBackdrop && heroConfig.heroAlign === "center" && "flex justify-center",
+                  isAnyBackdrop && heroConfig.heroAlign === "right" && "flex justify-end"
+                )}
+              >
+                <div
+                  className={
+                    isAnyBackdrop
+                      ? cn(
+                          "max-w-2xl w-full",
+                          heroConfig.heroAlign === "center" && "text-center",
+                          heroConfig.heroAlign === "right" && "text-right"
+                        )
+                      : heroConfig.scale === "large" && hasHeroMedia && heroConfig.layout !== "notes"
+                        ? "grid lg:grid-cols-[0.92fr_1.08fr] gap-12 lg:gap-14 items-center"
+                        : "grid lg:grid-cols-[1.05fr_0.95fr] gap-12 lg:gap-16 items-center"
+                  }
+                >
+                  {/* Left Column: Editorial Headline + Input + Workflow Cards */}
+                  <div
+                    className={cn(
+                      "flex flex-col space-y-8 animate-fade-in",
+                      isAnyBackdrop && heroConfig.heroAlign === "center"
+                        ? "items-center"
+                        : isAnyBackdrop && heroConfig.heroAlign === "right"
+                          ? "items-end"
+                          : "items-start"
+                    )}
+                  >
+                    <div className="space-y-5">
+                      <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-card border border-border text-[11px] font-mono font-medium uppercase tracking-wider text-muted-foreground">
+                        <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                        Video Study Workspace
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Right Column: Dynamic Visuals */}
+                      <h1 className="text-4xl sm:text-5xl xl:text-[56px] font-bold tracking-[-0.035em] leading-[1.06] text-foreground text-balance">
+                        Turn long videos into{" "}
+                        <span className="font-serif italic font-normal text-primary tracking-[-0.01em]">
+                          clear notes
+                        </span>{" "}
+                        you actually keep.
+                      </h1>
 
-                  {/* === MOBILE: 2-col image grid === */}
-                  <div className="grid grid-cols-2 gap-3 lg:hidden pointer-events-none">
-
-                    {/* Card 1: Video Player */}
-                    <div className="col-span-2 bg-card border border-border rounded-2xl p-2.5 shadow-lg">
-                      <div className="w-full aspect-video bg-black/70 rounded-xl overflow-hidden relative">
-                        <div className="absolute inset-0 bg-gradient-to-tr from-primary/30 to-transparent z-10" />
-                        <img
-                          src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=800&auto=format&fit=crop"
-                          alt="Study Video"
-                          className="w-full h-full object-cover opacity-60"
-                        />
-                        <div className="absolute inset-0 flex items-center justify-center z-20">
-                          <div className="w-12 h-12 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center border border-white/20">
-                            <div className="w-0 h-0 border-t-[7px] border-t-transparent border-l-[11px] border-l-white border-b-[7px] border-b-transparent ml-1" />
-                          </div>
-                        </div>
-                        <div className="absolute bottom-2 left-3 right-3 z-20 space-y-1">
-                          <div className="h-2 w-2/3 bg-white/30 rounded-full" />
-                          <div className="h-1.5 w-1/2 bg-white/20 rounded-full" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Card 2: AI Notes */}
-                    <div className="bg-card border border-border rounded-2xl p-3 shadow-lg space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <div className="w-6 h-6 rounded-md bg-primary/20 border border-primary/30 flex items-center justify-center">
-                            <FileText className="w-3 h-3 text-primary" />
-                          </div>
-                          <div className="h-2 w-14 bg-foreground/15 rounded-full" />
-                        </div>
-                        <div className="px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 text-[8px] font-black uppercase border border-emerald-500/20">Done</div>
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="h-2 w-1/3 bg-foreground/20 rounded-full" />
-                        <div className="h-1.5 w-full bg-foreground/5 rounded-full" />
-                        <div className="h-1.5 w-[90%] bg-foreground/5 rounded-full" />
-                        <div className="h-1.5 w-[85%] bg-foreground/5 rounded-full" />
-                        <div className="h-1.5 w-[70%] bg-foreground/5 rounded-full" />
-                      </div>
+                      <p className="text-[15px] sm:text-base text-muted-foreground leading-relaxed max-w-lg">
+                        Paste any YouTube URL to extract structured outlines,
+                        key definitions, flashcards, and practice quizzes in a
+                        focused reading desk.
+                      </p>
                     </div>
 
-                    {/* Card 3: AI Chat Bubble */}
-                    <div className="bg-card border border-border rounded-2xl p-3 shadow-lg">
-                      <div className="flex gap-2 mb-2">
-                        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-primary to-indigo-500 flex items-center justify-center shrink-0">
-                          <img src="/logo.png" className="w-3.5 h-3.5 rounded-sm" alt="" />
-                        </div>
-                        <div className="bg-secondary border border-border/50 rounded-xl rounded-tl-none p-2 text-[10px] text-foreground leading-relaxed flex-1">
-                          I've extracted 3 key concepts. Quick quiz?
-                        </div>
-                      </div>
-                      <div className="flex gap-1.5">
-                        <div className="px-2 py-1 rounded-full bg-primary/20 border border-primary/30 text-[8px] font-black uppercase text-primary">Quiz me</div>
-                        <div className="px-2 py-1 rounded-full bg-muted border border-border/50 text-[8px] font-black uppercase text-muted-foreground">Summarize</div>
-                      </div>
-                    </div>
-
-                    {/* Card 4: Study image */}
-                    <div className="col-span-2 rounded-2xl overflow-hidden relative h-[110px] border border-border shadow-lg">
-                      <img
-                        src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=800&auto=format&fit=crop"
-                        alt="Study Session"
-                        className="w-full h-full object-cover opacity-50"
+                    <div className="w-full max-w-xl">
+                      <UrlInput
+                        onSubmit={handleSubmit}
+                        isLoading={isLoadingVideo || isLoadingNotes}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/40 to-transparent flex items-center px-4 gap-3">
-                        <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0 border border-purple-500/10">
-                          <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-xs font-bold text-foreground">AI-Powered Notes</p>
-                          <p className="text-[10px] text-muted-foreground">Instant summaries from any video</p>
-                        </div>
-                      </div>
                     </div>
 
+                    {/* 3-step structured card strip */}
+                    <div className="w-full max-w-xl pt-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {workflowSteps.map((item) => (
+                          <div
+                            key={item.step}
+                            className="surface-card rounded-xl p-3.5 space-y-1.5"
+                          >
+                            <span className="text-[10px] font-mono font-semibold text-primary tracking-wider">
+                              {item.step}
+                            </span>
+                            <p className="text-sm font-semibold text-foreground">
+                              {item.title}
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-snug">
+                              {item.detail}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
-
-                  {/* === DESKTOP: 3D floating cards === */}
-                  <div className="relative hidden lg:block h-[650px] perspective-[2000px] pointer-events-none">
-
-                     {/* Floating Card 1: The Video Player */}
-                     <div className="absolute top-[5%] right-[10%] w-[340px] bg-card/65 backdrop-blur-3xl border border-border p-3 rounded-3xl shadow-xl transform rotate-[-4deg] translate-z-[50px] animate-float-slow z-10">
-                       <div className="w-full aspect-video bg-black/80 rounded-2xl mb-4 overflow-hidden relative ring-1 ring-border/5">
-                         <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 to-transparent mix-blend-overlay z-10" />
-                         <img src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1000&auto=format&fit=crop" alt="Study Video" className="w-full h-full object-cover opacity-60" />
-                         <div className="absolute inset-0 flex items-center justify-center z-20">
-                           <div className="w-14 h-14 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center border border-white/20 shadow-[0_0_30px_rgba(255,255,255,0.1)]">
-                             <div className="w-0 h-0 border-t-[8px] border-t-transparent border-l-[12px] border-l-white border-b-[8px] border-b-transparent ml-1" />
-                           </div>
-                         </div>
-                       </div>
-                       <div className="px-3 pb-3 space-y-2">
-                         <div className="h-3 w-3/4 bg-foreground/15 rounded-full" />
-                         <div className="h-2 w-1/2 bg-foreground/10 rounded-full" />
-                       </div>
-                     </div>
- 
-                     {/* Floating Card 2: The Generated Notes */}
-                     <div className="absolute top-[25%] left-[0%] w-[420px] bg-card/85 backdrop-blur-3xl border border-border p-6 rounded-[2rem] shadow-2xl transform rotate-[2deg] translate-z-[120px] animate-float-delayed z-20">
-                       <div className="flex items-center justify-between mb-6 pb-4 border-b border-border">
-                         <div className="flex items-center gap-3">
-                           <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center">
-                             <FileText className="w-5 h-5 text-primary" />
-                           </div>
-                           <div>
-                             <div className="h-3 w-32 bg-foreground/20 rounded-full mb-2" />
-                             <div className="h-2 w-16 bg-foreground/10 rounded-full" />
-                           </div>
-                         </div>
-                         <div className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest border border-emerald-500/20">Done</div>
-                       </div>
-                       <div className="space-y-4">
-                         <div className="h-4 w-1/3 bg-foreground/20 rounded-full" />
-                         <div className="space-y-2">
-                           <div className="h-2.5 w-full bg-foreground/5 rounded-full" />
-                           <div className="h-2.5 w-[90%] bg-foreground/5 rounded-full" />
-                           <div className="h-2.5 w-[95%] bg-foreground/5 rounded-full" />
-                         </div>
-                         <div className="grid grid-cols-2 gap-3 mt-6">
-                           <div className="h-28 bg-muted/30 rounded-2xl border border-border/50 p-4 space-y-3 shadow-inner">
-                              <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center">
-                                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                              </div>
-                              <div className="h-2 w-20 bg-foreground/20 rounded-full" />
-                              <div className="h-1.5 w-full bg-foreground/10 rounded-full" />
-                           </div>
-                           <div className="h-28 bg-muted/30 rounded-2xl border border-border/50 p-4 space-y-3 shadow-inner">
-                              <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center">
-                                <Clock className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                              </div>
-                              <div className="h-2 w-16 bg-foreground/20 rounded-full" />
-                              <div className="h-1.5 w-full bg-foreground/10 rounded-full" />
-                           </div>
-                         </div>
-                       </div>
-                     </div>
- 
-                     {/* Floating Card 3: AI Assistant */}
-                     <div className="absolute bottom-[5%] right-[5%] w-[320px] bg-card/85 backdrop-blur-3xl border border-border p-5 rounded-3xl shadow-xl transform rotate-[-2deg] translate-z-[180px] animate-float z-30">
-                       <div className="flex gap-4">
-                         <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary to-indigo-500 flex items-center justify-center shrink-0">
-                           <img src="/logo.png" className="w-5 h-5 rounded-sm" alt="" />
-                         </div>
-                         <div className="flex-1 space-y-2">
-                           <div className="bg-secondary border border-border/50 rounded-2xl rounded-tl-none p-4 text-sm text-foreground shadow-inner leading-relaxed">
-                             I've extracted 3 key concepts from the lecture. Would you like a quick quiz?
-                           </div>
-                           <div className="flex gap-2">
-                             <div className="px-3 py-1.5 rounded-full bg-primary/20 border border-primary/30 text-[10px] font-black uppercase text-primary">Yes, Quiz me</div>
-                             <div className="px-3 py-1.5 rounded-full bg-muted border border-border/50 text-[10px] font-black uppercase text-muted-foreground">Summarize it</div>
-                           </div>
-                         </div>
-                       </div>
-                     </div>
-                  </div>
-
+                  {/* Right Column: Pure Read-Only Hero Showcase (configured in Settings -> Hero Stage) */}
+                  {!isAnyBackdrop && (
+                    <HeroShowcase config={heroConfig} resolvedUrls={heroMediaUrls} />
+                  )}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="min-h-screen lg:h-screen p-4 lg:p-6 overflow-y-auto lg:overflow-hidden flex flex-col">
-              <div className="grid lg:grid-cols-[380px_1fr] gap-6 lg:h-full max-w-[1920px] mx-auto w-full">
-                {/* Left Column: Context & Tools */}
-                <div className="flex flex-col gap-6 lg:h-full lg:min-h-0 lg:overflow-hidden">
-
+            <div className="min-h-screen lg:h-screen p-4 overflow-y-auto lg:overflow-hidden flex flex-col">
+              <div className="grid lg:grid-cols-[360px_1fr] gap-4 lg:h-full max-w-[1920px] mx-auto w-full">
+                {/* Left Column: Video Context & Up Next */}
+                <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
                   {/* Video Reference Card */}
-                  <div className="rounded-2xl overflow-hidden bg-card border border-border/50 shadow-sm shrink-0 w-full max-w-sm lg:max-w-none">
+                  <div className="surface-card rounded-xl overflow-hidden shrink-0 w-full max-w-sm lg:max-w-none">
                     <VideoPreview video={videoInfo} isLoading={isLoadingVideo} />
-                    <div className="p-4 space-y-3 bg-card/50 backdrop-blur-sm">
-                      <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
-                        <span className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-secondary/50">
-                          <Clock className="w-3.5 h-3.5" />
-                          Study Session
+                    <div className="p-3.5 space-y-2 border-t border-border">
+                      <div className="flex items-center justify-between text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-muted text-muted-foreground border border-border">
+                          <Clock className="w-3 h-3" />
+                          Study session
                         </span>
-                        <span className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-green-500/10 text-green-500 border border-green-500/20">
-                          <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-mono text-[10px] uppercase">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                           Active
                         </span>
                       </div>
-                      <h3 className="font-bold text-sm line-clamp-2 leading-relaxed tracking-tight">
+                      <h3 className="font-semibold text-[13px] line-clamp-2 leading-snug text-foreground">
                         {videoInfo?.title}
                       </h3>
+                      {videoInfo?.channelTitle && (
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {videoInfo.channelTitle}
+                        </p>
+                      )}
                       {videoInfo?.url && (
-                        <div className="pt-2 border-t border-border/30">
+                        <div className="pt-2 border-t border-border">
                           <a
                             href={videoInfo.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 text-xs text-muted-foreground hover:text-primary transition-colors group"
                           >
-                            <ExternalLink className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                            <span className="truncate font-mono">{videoInfo.url}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                            <span className="truncate font-mono text-[11px]">
+                              {videoInfo.url}
+                            </span>
                           </a>
                         </div>
                       )}
                     </div>
                   </div>
 
-
-
-                  {/* Related Content (Curriculum View) - Hidden on Mobile */}
-                  <div className="hidden lg:flex flex-col rounded-2xl bg-card border border-border/50 shadow-sm overflow-hidden flex-1 min-h-0">
-                    <div className="p-4 border-b border-border/50 flex items-center justify-between bg-card/50 backdrop-blur-sm shrink-0">
-                      <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                        <PlayCircle className="w-4 h-4 text-primary" />
+                  {/* Related Content (fits 3 videos cleanly) */}
+                  <div className="hidden lg:flex flex-col surface-card rounded-xl overflow-hidden flex-1 min-h-0">
+                    <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between bg-muted/35 shrink-0">
+                      <h3 className="text-[11px] font-mono font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                        <BookOpen className="w-3.5 h-3.5 text-primary" />
                         Up Next
                       </h3>
-                      {recommendations.length > 0 && (
-                        <button onClick={fetchRecs} disabled={isLoadingRecs} className="p-1.5 hover:bg-secondary rounded-md transition-colors text-muted-foreground hover:text-foreground">
-                          <RefreshCw className={`w-3.5 h-3.5 ${isLoadingRecs ? 'animate-spin' : ''}`} />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="relative flex-1 min-h-0 flex flex-col">
-                      {/* Up arrow - top of card */}
-                      <button
-                        type="button"
-                        onClick={scrollUp}
-                        className="shrink-0 flex items-center justify-center py-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                        aria-label="Scroll up"
-                      >
-                        <ChevronUp className="w-5 h-5" />
-                      </button>
-
-                      <div
-                        ref={relatedScrollRef}
-                        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 space-y-2 scroll-smooth scrollbar-hide"
-                      >
-                        {isLoadingRecs ? (
-                          <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-12 space-y-4">
-                            <Loader2 className="w-8 h-8 animate-spin opacity-30" />
-                            <span className="text-xs font-medium opacity-50">Curating...</span>
-                          </div>
-                        ) : recommendations.length > 0 ? (
-                          recommendations.map((rec, i) => (
-                            <button key={i} onClick={() => rec.videoId ? handleSubmit(`https://youtube.com/watch?v=${rec.videoId}`) : window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(rec.query)}`, '_blank')}
-                              className="w-full text-left group flex gap-3 p-2.5 rounded-xl hover:bg-secondary/50 cursor-pointer transition-all duration-200 border border-transparent hover:border-border/50"
+                      <div className="flex items-center gap-0.5">
+                        {recommendations.length > 3 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={scrollUp}
+                              className="p-1 hover:bg-muted rounded-md transition-colors text-muted-foreground hover:text-foreground"
+                              aria-label="Scroll up"
+                              title="Scroll up"
                             >
-                              <div className="w-28 h-16 rounded-lg bg-secondary overflow-hidden relative shrink-0 shadow-sm group-hover:shadow-md transition-all">
-                                {rec.thumbnail ? (
-                                  <img src={rec.thumbnail} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500" alt="" />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center"><PlayCircle className="w-5 h-5 opacity-40" /></div>
-                                )}
-                                <div className="absolute inset-0 bg-black/10 group-hover:bg-transparent transition-colors" />
-                                {rec.videoId && (
-                                  <div className="absolute bottom-1 right-1 px-1 py-0.5 rounded bg-black/80 text-[8px] font-bold text-white tabular-nums">
-                                    VIDEO
-                                  </div>
-                                )}
-                              </div>
-                              <div className="flex-1 min-w-0 py-0.5 flex flex-col justify-center">
-                                <h4 className="text-xs font-semibold leading-snug line-clamp-2 text-foreground/90 group-hover:text-primary transition-colors mb-1.5">
-                                  {rec.title || rec.query}
-                                </h4>
-                                <p className="text-[10px] text-muted-foreground flex items-center gap-1.5 opacity-70">
-                                  {rec.channel ? (
-                                    <span className="truncate">{rec.channel}</span>
-                                  ) : (
-                                    <span className="italic">Topic</span>
-                                  )}
-                                </p>
-                              </div>
+                              <ChevronUp className="w-3.5 h-3.5" />
                             </button>
-                          ))
-                        ) : (
-                          <div className="flex flex-col items-center justify-center h-full text-muted-foreground opacity-50 space-y-2">
-                            <Youtube className="w-8 h-8 stroke-1" />
-                            <p className="text-xs">No recommendations yet</p>
-                          </div>
+                            <button
+                              type="button"
+                              onClick={scrollDown}
+                              className="p-1 hover:bg-muted rounded-md transition-colors text-muted-foreground hover:text-foreground"
+                              aria-label="Scroll down"
+                              title="Scroll down"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        {recommendations.length > 0 && (
+                          <button
+                            onClick={fetchRecs}
+                            disabled={isLoadingRecs}
+                            className="p-1 hover:bg-muted rounded-md transition-colors text-muted-foreground hover:text-foreground"
+                            title="Refresh recommendations"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                isLoadingRecs ? "animate-spin" : ""
+                              }`}
+                            />
+                          </button>
                         )}
                       </div>
+                    </div>
 
-                      {/* Down arrow - bottom of card */}
-                      <button
-                        type="button"
-                        onClick={scrollDown}
-                        className="shrink-0 flex items-center justify-center py-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                        aria-label="Scroll down"
-                      >
-                        <ChevronDown className="w-5 h-5" />
-                      </button>
+                    <div
+                      ref={relatedScrollRef}
+                      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 space-y-1.5 scroll-smooth thin-scrollbar"
+                    >
+                      {isLoadingRecs ? (
+                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-8 space-y-2.5">
+                          <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                          <span className="text-xs font-medium">
+                            Finding related videos...
+                          </span>
+                        </div>
+                      ) : recommendations.length > 0 ? (
+                        recommendations.map((rec, i) => (
+                          <button
+                            key={i}
+                            onClick={() =>
+                              rec.videoId
+                                ? handleSubmit(
+                                    `https://youtube.com/watch?v=${rec.videoId}`
+                                  )
+                                : window.open(
+                                    `https://www.youtube.com/results?search_query=${encodeURIComponent(
+                                      rec.query
+                                    )}`,
+                                    "_blank"
+                                  )
+                            }
+                            className="w-full text-left group flex gap-2.5 p-1.5 rounded-lg hover:bg-muted/60 cursor-pointer transition-colors border border-transparent hover:border-border"
+                          >
+                            <div className="w-[84px] h-[48px] rounded-md bg-muted border border-border/60 overflow-hidden relative shrink-0">
+                              {rec.thumbnail ? (
+                                <img
+                                  src={rec.thumbnail}
+                                  className="w-full h-full object-cover"
+                                  alt=""
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <PlayCircle className="w-4 h-4 text-muted-foreground" />
+                                </div>
+                              )}
+                              {rec.videoId && (
+                                <div className="absolute bottom-0.5 right-0.5 px-1 py-px rounded bg-black/80 text-[8px] font-mono font-semibold text-white">
+                                  VID
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0 flex flex-col justify-center">
+                              <h4 className="text-[11.5px] font-semibold leading-snug line-clamp-2 text-foreground group-hover:text-primary transition-colors">
+                                {rec.title || rec.query}
+                              </h4>
+                              <p className="text-[10.5px] text-muted-foreground truncate mt-0.5">
+                                {rec.channel || "Related topic"}
+                              </p>
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground py-8 space-y-2">
+                          <Youtube className="w-6 h-6 opacity-50" />
+                          <p className="text-xs">No recommendations yet</p>
+                        </div>
+                      )}
                     </div>
                   </div>
-
                 </div>
 
-                {/* Right Column: Key Content */}
-                <div className="lg:h-full lg:min-h-0 flex flex-col min-h-[500px]">
-                  <div className="h-full rounded-3xl overflow-hidden shadow-2xl border border-border/50 bg-card relative flex flex-col transition-all duration-500 hover:shadow-primary/5">
-                    {notes ? (
-                      <NotesDisplay
-                        ref={notesDisplayRef}
-                        notes={notes}
-                        isLoading={isLoadingNotes}
-                        videoTitle={videoInfo?.title}
-                      />
-                    ) : (
-                      <div className="h-full flex items-center justify-center bg-card/50">
-                        <NotesDisplay notes="" isLoading={true} />
-                      </div>
-                    )}
+                {/* Right Column: Note Reader */}
+                <div className="lg:h-full lg:min-h-0 flex flex-col min-h-[540px]">
+                  <div className="h-full surface-card rounded-xl overflow-hidden flex flex-col">
+                    <NotesDisplay
+                      ref={notesDisplayRef}
+                      notes={notes || ""}
+                      isLoading={isLoadingVideo || isLoadingNotes || !notes}
+                      videoTitle={videoInfo?.title}
+                    />
                   </div>
                 </div>
               </div>
             </div>
           )}
-        </main >
-      </div >
+        </main>
+      </div>
     </>
   );
 };

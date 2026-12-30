@@ -5,7 +5,8 @@ const cors = require('cors');
 const axios = require('axios');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-require('dotenv').config();
+const { loadEnv, getDbConfig } = require('./dbConfig');
+loadEnv();
 const { OAuth2Client } = require('google-auth-library');
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -14,6 +15,7 @@ app.use(cors({
     origin: function (origin, callback) {
         const allowedOrigins = [
             'https://script-mind-psi.vercel.app',
+            'http://localhost:8080',
             'http://localhost:5173',
             'http://localhost:3000'
         ];
@@ -25,56 +27,10 @@ app.use(cors({
         }
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Action-Type']
 }));
 app.use(express.json());
-
-// Helper: Parse DB URI and merge with SSL config
-const getDbConfig = () => {
-    const uriString = process.env.DB_URI?.trim();
-
-    if (uriString) {
-        try {
-            const url = new URL(uriString);
-            console.log(`📡 DB Config: Using URI for host ${url.hostname}, DB: ${url.pathname.substring(1)}`);
-            return {
-                host: url.hostname.trim(),
-                user: url.username.trim(),
-                password: decodeURIComponent(url.password).trim(),
-                database: (url.pathname.substring(1) || process.env.DB_NAME || "defaultdb").trim(),
-                port: parseInt(url.port) || 3306,
-                waitForConnections: true,
-                connectionLimit: 10,
-                enableKeepAlive: true,
-                keepAliveInitialDelay: 10000,
-                ssl: {
-                    rejectUnauthorized: false,
-                    checkServerIdentity: () => undefined
-                }
-            };
-        } catch (e) {
-            console.error("URI Parse Error:", e.message);
-        }
-    }
-
-    console.log(`📡 DB Config: Using individual params for host ${process.env.DB_HOST}, DB: ${process.env.DB_NAME}`);
-    return {
-        host: (process.env.DB_HOST || "").trim(),
-        user: (process.env.DB_USER || "").trim(),
-        password: (process.env.DB_PASSWORD || "").trim(),
-        database: (process.env.DB_NAME || "defaultdb").trim(),
-        port: parseInt(process.env.DB_PORT) || 3306,
-        waitForConnections: true,
-        connectionLimit: 10,
-        enableKeepAlive: true,
-        keepAliveInitialDelay: 10000,
-        ssl: {
-            rejectUnauthorized: false,
-            checkServerIdentity: () => undefined
-        }
-    };
-};
 
 const pool = mysql.createPool(getDbConfig());
 
@@ -219,17 +175,52 @@ const executeWithRotation = async (keyName, operation) => {
     throw lastError || new Error(`All keys for ${keyName} failed.`);
 };
 
-// Helper: Call Groq with model rate-limit fallback
+const DEFAULT_GROQ_MODEL = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+const FALLBACK_GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+
+// Detect canned safety/copyright refusals so we never save them as study notes
+const isModelRefusal = (text = '') => {
+    const trimmed = String(text || '').trim();
+    if (!trimmed) return true;
+    const lower = trimmed.toLowerCase();
+    const refusalPatterns = [
+        "i'm sorry, but i can't fulfill",
+        "i’m sorry, but i can’t fulfill",
+        "i am sorry, but i cannot fulfill",
+        "i cannot fulfill that request",
+        "i can't fulfill that request",
+        "i can’t fulfill that request",
+        "i'm sorry, i can't assist with",
+        "i cannot reproduce copyrighted",
+        "i can't provide full lyrics",
+        "i cannot provide copyrighted lyrics",
+    ];
+    if (refusalPatterns.some((p) => lower.includes(p))) return true;
+    if (trimmed.length < 80 && (lower.includes("sorry") || lower.includes("can't") || lower.includes("cannot"))) {
+        return true;
+    }
+    return false;
+};
+
+// Helper: Call Groq with model fallback (rate limit, unavailable model, or refusal)
 const callGroqWithFallback = async (key, payload, extraAxiosConfig = {}) => {
-    const primaryModel = payload.model || 'llama-3.3-70b-versatile';
+    const primaryModel = payload.model || DEFAULT_GROQ_MODEL;
     try {
-        const res = await axios.post('https://api.groq.com/openai/v1/chat/completions', payload, {
+        const res = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
+            ...payload,
+            model: primaryModel
+        }, {
             ...extraAxiosConfig,
             headers: {
                 ...(extraAxiosConfig.headers || {}),
                 'Authorization': `Bearer ${key}`
             }
         });
+        const content = res?.data?.choices?.[0]?.message?.content || '';
+        if (isModelRefusal(content)) {
+            console.warn(`[Groq] Primary model ${primaryModel} returned a refusal. Trying fallback model...`);
+            throw Object.assign(new Error('MODEL_REFUSAL'), { isRefusal: true });
+        }
         return res;
     } catch (error) {
         const errorData = error.response?.data;
@@ -239,12 +230,22 @@ const callGroqWithFallback = async (key, payload, extraAxiosConfig = {}) => {
 
         console.warn(`[Groq] Primary model ${primaryModel} failed: ${errorData?.error?.message || error.message}`);
 
-        if (status === 429 || code === 'rate_limit_exceeded' || type === 'tokens' || type === 'requests' || error.message.includes('429')) {
-            const fallbackModels = ['openai/gpt-oss-20b', 'qwen/qwen3.6-27b', 'qwen/qwen3-32b', 'meta-llama/llama-4-scout-17b-16e-instruct'];
-            for (const fallbackModel of fallbackModels) {
+        const shouldFallback =
+            error.isRefusal ||
+            status === 429 ||
+            status === 404 ||
+            code === 'rate_limit_exceeded' ||
+            code === 'model_not_found' ||
+            code === 'model_decommissioned' ||
+            type === 'tokens' ||
+            type === 'requests' ||
+            error.message.includes('429');
+
+        if (shouldFallback) {
+            for (const fallbackModel of FALLBACK_GROQ_MODELS) {
                 if (fallbackModel === primaryModel) continue;
                 try {
-                    console.log(`[Groq] Rate limit reached. Falling back to model: ${fallbackModel}`);
+                    console.log(`[Groq] Falling back to model: ${fallbackModel}`);
                     const res = await axios.post('https://api.groq.com/openai/v1/chat/completions', {
                         ...payload,
                         model: fallbackModel
@@ -255,6 +256,11 @@ const callGroqWithFallback = async (key, payload, extraAxiosConfig = {}) => {
                             'Authorization': `Bearer ${key}`
                         }
                     });
+                    const content = res?.data?.choices?.[0]?.message?.content || '';
+                    if (isModelRefusal(content)) {
+                        console.warn(`[Groq] Fallback model ${fallbackModel} also returned a refusal.`);
+                        continue;
+                    }
                     return res;
                 } catch (fallbackError) {
                     console.warn(`[Groq] Fallback model ${fallbackModel} also failed:`, fallbackError.response?.data || fallbackError.message);
@@ -473,6 +479,9 @@ async function initializeDatabase() {
             { name: 'downloads_count', sql: "ALTER TABLE users ADD COLUMN downloads_count INT DEFAULT 0" },
             { name: 'theme_mode', sql: "ALTER TABLE users ADD COLUMN theme_mode VARCHAR(20) DEFAULT 'system'" },
             { name: 'theme_variant', sql: "ALTER TABLE users ADD COLUMN theme_variant VARCHAR(20) DEFAULT 'default'" },
+            { name: 'design_config', sql: "ALTER TABLE users ADD COLUMN design_config JSON DEFAULT NULL" },
+            { name: 'brand_config', sql: "ALTER TABLE users ADD COLUMN brand_config JSON DEFAULT NULL" },
+            { name: 'saved_themes', sql: "ALTER TABLE users ADD COLUMN saved_themes JSON DEFAULT NULL" },
             { name: 'billing_cycle', sql: "ALTER TABLE users ADD COLUMN billing_cycle ENUM('monthly', 'quarterly', 'yearly') DEFAULT 'monthly'" },
             { name: 'google_id', sql: "ALTER TABLE users ADD COLUMN google_id VARCHAR(255) DEFAULT NULL" },
             { name: 'github_id', sql: "ALTER TABLE users ADD COLUMN github_id VARCHAR(255) DEFAULT NULL" },
@@ -681,6 +690,7 @@ app.post('/api/auth/login', async (req, res) => {
         const token = jwt.sign({ id: user.id, email: user.email, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
         res.json({ token, user: { id: user.id, username: user.username, email: user.email, role: user.role, plan: user.plan } });
     } catch (error) {
+        console.error('Login Error:', error);
         res.status(500).json({ error: 'Login failed' });
     }
 });
@@ -834,7 +844,7 @@ app.get('/api/user/me', authenticateToken, async (req, res) => {
     try {
         const [rows] = await pool.execute(
             `SELECT u.id, u.username, u.email, u.plan, u.role, u.avatar_url, u.ai_tone, u.ai_detail_level, u.ai_language,
-             u.usage_count, u.downloads_count, u.created_at, u.theme_mode, u.theme_variant, u.billing_cycle,
+             u.usage_count, u.downloads_count, u.created_at, u.theme_mode, u.theme_variant, u.design_config, u.brand_config, u.saved_themes, u.billing_cycle,
              u.full_name, u.bio, u.phone, u.location, u.date_of_birth, u.org_id,
              o.name as org_name,
              (SELECT COUNT(*) FROM notes_history WHERE user_id = u.id) as total_notes
@@ -883,17 +893,32 @@ app.patch('/api/user/preferences', authenticateToken, async (req, res) => {
 
 app.patch('/api/user/appearance', authenticateToken, async (req, res) => {
     try {
-        const { theme_mode, theme_variant } = req.body;
+        const { theme_mode, theme_variant, design_config, brand_config, saved_themes } = req.body;
         const validModes = ['light', 'dark', 'system'];
         const validVariants = ['default', 'forest', 'sunset', 'ocean', 'golden'];
         const mode = validModes.includes(theme_mode) ? theme_mode : null;
         const varVal = validVariants.includes(theme_variant) ? theme_variant : null;
-        if (!mode && !varVal) return res.status(400).json({ error: 'No valid appearance settings to update' });
 
         const updates = [];
         const values = [];
         if (mode) { updates.push('theme_mode = ?'); values.push(mode); }
         if (varVal) { updates.push('theme_variant = ?'); values.push(varVal); }
+        if (design_config && typeof design_config === 'object') {
+            updates.push('design_config = ?');
+            values.push(JSON.stringify(design_config));
+        }
+        if (brand_config && typeof brand_config === 'object') {
+            updates.push('brand_config = ?');
+            values.push(JSON.stringify(brand_config));
+        }
+        if (Array.isArray(saved_themes)) {
+            updates.push('saved_themes = ?');
+            values.push(JSON.stringify(saved_themes));
+        }
+
+        if (updates.length === 0) {
+            return res.status(400).json({ error: 'No valid appearance settings to update' });
+        }
         values.push(req.user.id);
 
         await pool.execute(
@@ -904,6 +929,7 @@ app.patch('/api/user/appearance', authenticateToken, async (req, res) => {
         logAction(req.user.id, 'APPEARANCE_SAVED', { theme_mode: mode || undefined, theme_variant: varVal || undefined });
         res.json({ success: true });
     } catch (error) {
+        console.error('Appearance Save Error:', error);
         res.status(500).json({ error: error.message });
     }
 });
@@ -1678,7 +1704,7 @@ app.post('/api/process-video', authenticateToken, checkPlanLimits, async (req, r
                     if (prefRows.length > 0) userPrefs = prefRows[0];
                 } catch (prefErr) { console.warn("Could not fetch user prefs, using defaults"); }
 
-                const MODEL = 'llama-3.3-70b-versatile';
+                const MODEL = DEFAULT_GROQ_MODEL;
                 const MAX_OUTPUT_TOKENS = 8000;
 
                 // Truncate transcript to 120k chars to capture up to 2 hours of video
@@ -1686,25 +1712,28 @@ app.post('/api/process-video', authenticateToken, checkPlanLimits, async (req, r
                 let transcriptToUse = transcript && typeof transcript === 'string' ? (transcript.length > MAX_CHARS ? transcript.substring(0, MAX_CHARS) : transcript) : "";
 
                 const systemPrompt = transcriptToUse
-                    ? `You are a world-class academic textbook author. Your goal is to write a COMPREHENSIVE MASTERCLASS BOOK based on the provided transcript.
-                       
-                       STRICT REQUIREMENTS FOR LENGTH (10-12 PAGES):
-                       1. FORCED VERBOSITY: You MUST expand every single concept into 4-5 detailed paragraphs. Do NOT use short bullet points alone.
-                       2. CHAPTER STRUCTURE: Organize the notes into at least 10 distinct "Chapters" or "Deep-Dive Sections".
-                       3. CONTENT DENSITY: For every minute of video mentioned, provide an exhaustive breakdown.
-                       4. ADDED VALUE: Include "Expert Analysis," "Technical Specifications," "Step-by-Step Implementation Guides," and "Critical Takeaways" for every sub-topic.
-                       5. MINIMUM LENGTH: Your response must be extremely long (target 6,000+ words). If you think you are done, keep expanding and adding more depth.
-                       
-                       ${buildAISystemPrompt(userPrefs.ai_tone, 'detailed', userPrefs.ai_language)}`
-                    : `You are an expert researcher. Since the transcript is unavailable, you MUST generate a 10-12 page "Comprehensive Guide" based on the video title and description.
-                       Use your internal knowledge to expand deeply on the topics mentioned. Write a full textbook chapter for every concept found in the metadata.
-                       Target 6,000+ words. Be extremely exhaustive.
-                       ${buildAISystemPrompt(userPrefs.ai_tone, 'detailed', userPrefs.ai_language)}`;
+                    ? `You are a helpful study-notes writer. Turn the transcript into clear, simple, easy-to-read study notes.
+
+                       STYLE & READABILITY RULES:
+                       1. Use simple, everyday words and short sentences that are easy to scan and understand.
+                       2. Keep every paragraph short (2-3 sentences max). Use bullet points and bold key terms.
+                       3. Structure the notes cleanly with:
+                          - A short "Quick Summary" (2-3 simple sentences)
+                          - Clear topic headings following the video's flow
+                          - Simple examples or steps mentioned in the video
+                          - A short "Key Takeaways" list at the end
+                       4. Avoid robotic filler, fluff, or long walls of text.
+                       5. Do NOT reproduce copyrighted song lyrics verbatim. If the video is music or entertainment, simply summarize the overview, artists, credits, mood/theme, and details in your own words.
+
+                       ${buildAISystemPrompt(userPrefs.ai_tone, userPrefs.ai_detail_level || 'balanced', userPrefs.ai_language)}`
+                    : `You are a helpful study-notes writer. The transcript is unavailable, so write clear, simple, easy-to-read study notes based on the video title and description.
+                       Use short sentences, simple everyday words, short paragraphs, and bullet points with a brief Quick Summary and Key Takeaways.
+                       ${buildAISystemPrompt(userPrefs.ai_tone, userPrefs.ai_detail_level || 'balanced', userPrefs.ai_language)}`;
 
                 // Truncate description for metadata-only fallback
                 const truncatedDescription = videoInfo.description ? videoInfo.description.substring(0, 5000) : "No description available";
 
-                const userPrompt = `VIDEO: "${videoInfo.title}"\n\nTRANSCRIPT/METADATA:\n${transcriptToUse || truncatedDescription}\n\nINSTRUCTION: Write an EXTREMELY LONG, 10-12 page masterclass guide. Expand on everything. Do not be brief.`;
+                const userPrompt = `VIDEO: "${videoInfo.title}"\n\nTRANSCRIPT/METADATA:\n${transcriptToUse || truncatedDescription}\n\nINSTRUCTION: Write clean, well-organized study notes using simple, easy-to-read sentences, short paragraphs, and bullet points.`;
 
                 console.log(`[Groq] Sending request to ${MODEL} (Payload: ${Math.round(transcriptToUse.length / 1024)} KB)`);
 
@@ -1720,11 +1749,17 @@ app.post('/api/process-video', authenticateToken, checkPlanLimits, async (req, r
                 }, { timeout: 120000 });
 
                 let result = groqRes.data.choices[0].message.content;
+                if (isModelRefusal(result)) {
+                    throw Object.assign(new Error('MODEL_REFUSAL'), { isRefusal: true });
+                }
                 if (userPrefs.ai_language === 'hi') result = cleanHindiText(result, 'hi');
                 return result;
             });
         } catch (groqError) {
             console.error("Groq AI Error:", groqError.response?.data || groqError.message);
+            if (groqError.isRefusal) {
+                return res.status(422).json({ error: "Could not summarize this video automatically (likely copyrighted song lyrics or restricted content). Try a lecture/tutorial video or paste a manual summary." });
+            }
             const status = groqError.response?.status;
             if (status === 413) {
                 return res.status(500).json({ error: "The transcript is too large for the current AI model limits. Try a shorter video or provide a manual summary." });
@@ -1825,7 +1860,7 @@ app.post('/api/chat', authenticateToken, async (req, res) => {
 
         const reply = await executeWithRotation('GROQ_API_KEY', async (key) => {
             const groqRes = await callGroqWithFallback(key, {
-                model: 'llama-3.3-70b-versatile',
+                model: DEFAULT_GROQ_MODEL,
                 messages: [
                     {
                         role: 'system',
@@ -1927,7 +1962,7 @@ app.post('/api/tools', authenticateToken, async (req, res) => {
     try {
         const contentRaw = await executeWithRotation('GROQ_API_KEY', async (key) => {
             const groqRes = await callGroqWithFallback(key, {
-                model: 'llama-3.3-70b-versatile',
+                model: DEFAULT_GROQ_MODEL,
                 messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
                 temperature: 0.7,
                 max_tokens: 4000
@@ -1961,7 +1996,7 @@ app.post('/api/recommendations', async (req, res) => {
     try {
         let recommendations = await executeWithRotation('GROQ_API_KEY', async (key) => {
             const groqRes = await callGroqWithFallback(key, {
-                model: 'llama-3.3-70b-versatile',
+                model: DEFAULT_GROQ_MODEL,
                 messages: [
                     {
                         role: 'system',
@@ -2008,7 +2043,7 @@ app.get('/api/allowed-qualities', authenticateToken, async (req, res) => {
         const [rows] = await pool.execute('SELECT plan, role FROM users WHERE id = ?', [userId]);
         const userRecord = rows[0];
         const plan = userRecord?.plan || (req.user.role === 'admin' ? 'expert' : 'free');
-        
+
         const allowed = {
             'free': [
                 { value: '144p', label: '144p' },
@@ -2054,7 +2089,7 @@ app.get('/api/allowed-qualities', authenticateToken, async (req, res) => {
 app.get('/api/video-formats', async (req, res) => {
     const { videoId } = req.query;
     if (!videoId) return res.status(400).json({ error: 'videoId required' });
-    
+
     const cookieData = getSecureCookies();
     try {
         const ytDlp = require('yt-dlp-exec');
@@ -2317,7 +2352,7 @@ app.all('/api/download', authenticateToken, async (req, res) => {
 
         let downloadSuccess = false;
         let finalFilePath = fullPath;
-        
+
         try {
             // Attempt 1: Android Client WITHOUT cookies (Proven against SABR, 429 & botguard)
             console.log(`🔍 [yt-dlp] Attempt 1: Android client (no cookies)...`);
@@ -2389,7 +2424,7 @@ app.all('/api/download', authenticateToken, async (req, res) => {
                                     // Attempt 6: ytdl-core fallback
                                     const ytdl = require('@distube/ytdl-core');
                                     console.log(`🚀 [ytdl-core] Streaming ${videoId} directly...`);
-                                    
+
                                     res.setHeader('Content-Disposition', `attachment; filename="${outputName}"`);
                                     res.setHeader('Content-Type', quality === 'mp3' ? 'audio/mpeg' : 'video/mp4');
 
@@ -2651,7 +2686,7 @@ app.put('/api/admin/settings/pricing', authenticateToken, isAdmin, async (req, r
     }
 });
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 // Final Error Handler (Ensure CORS headers are sent even on errors)
 app.use((err, req, res, next) => {

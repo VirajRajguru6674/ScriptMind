@@ -1,13 +1,8 @@
 const mysql = require('mysql2/promise');
-require('dotenv').config();
+const { getDbConfig } = require('./dbConfig');
 
 async function getSchema() {
-    const connection = await mysql.createConnection({
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        database: process.env.DB_NAME
-    });
+    const connection = await mysql.createConnection(getDbConfig());
 
     try {
         const [tables] = await connection.query('SHOW TABLES');

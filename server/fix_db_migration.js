@@ -1,13 +1,8 @@
 
 const mysql = require('mysql2/promise');
-require('dotenv').config();
+const { getDbConfig } = require('./dbConfig');
 
-const dbConfig = {
-    host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'youtube_notes'
-};
+const dbConfig = getDbConfig();
 
 (async () => {
     let connection;

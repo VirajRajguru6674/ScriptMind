@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import API_BASE_URL from "@/lib/api";
 import { Helmet } from "react-helmet-async";
 import { Sidebar } from "@/components/Sidebar";
-import { NotificationPanel } from "@/components/NotificationPanel";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { PageHeader } from "@/components/PageHeader";
 import {
     Bell,
     Check,
@@ -113,192 +112,196 @@ const Notifications = () => {
             <div className="flex h-screen bg-background overflow-hidden">
                 <Sidebar />
 
-                <main className="flex-1 flex flex-col min-w-0 lg:ml-[296px]">
-                    {/* Header row — aligned with sidebar logo */}
-                    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-                        <div className="flex h-16 items-center justify-between px-6">
-                            {/* Left: page title */}
-                            <div className="flex items-center gap-3 pl-12 lg:pl-0">
-                                <Bell className="w-5 h-5 text-primary" />
-                                <h1 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
-                                    Notifications
-                                </h1>
-                            </div>
-
-                            {/* Right: controls */}
-                            <div className="flex items-center gap-2">
-                                {unreadCount > 0 && (
-                                    <Button
-                                        onClick={() => markAsRead()}
-                                        variant="outline"
-                                        size="sm"
-                                        className="hidden sm:flex rounded-xl border-border hover:border-primary/40 hover:bg-primary/10 hover:text-primary text-muted-foreground text-xs font-semibold gap-1.5 h-8 px-3 transition-all"
-                                    >
-                                        <Check className="w-3.5 h-3.5" />
-                                        Mark all read
-                                    </Button>
-                                )}
-                                <ThemeToggle />
-                            </div>
-                        </div>
-                    </header>
+                <main className="flex-1 flex flex-col min-w-0 lg:ml-[280px]">
+                    <PageHeader
+                        title="Notifications"
+                        section="Workspace"
+                        subtitle="System updates, notes alerts & activity"
+                        icon={Bell}
+                        badge={
+                            unreadCount > 0 ? (
+                                <span className="px-2 py-0.5 rounded-full bg-primary/15 border border-primary/25 text-primary text-[10px] font-mono font-semibold tabular-nums">
+                                    {unreadCount} unread
+                                </span>
+                            ) : undefined
+                        }
+                        actions={
+                            unreadCount > 0 ? (
+                                <Button
+                                    onClick={() => markAsRead()}
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-lg border-border text-xs font-semibold gap-1.5 h-8 px-3"
+                                >
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span className="hidden sm:inline">Mark all read</span>
+                                </Button>
+                            ) : undefined
+                        }
+                    />
 
                     {/* Page content */}
-                    <div className="flex-1 overflow-y-auto p-4 md:p-8 space-y-6">
-                        {/* Search & Filters */}
-                        <div className="flex flex-col sm:flex-row gap-3 w-full">
-                            <div className="relative flex-1 group">
-                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors duration-300" />
-                                <Input
-                                    placeholder="Search notifications..."
-                                    className="pl-11 h-11 bg-card/40 border-border rounded-xl focus-visible:ring-primary/40 focus-visible:border-primary/50 placeholder:text-muted-foreground/40 transition-all"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                />
-                            </div>
-                            <div className="flex gap-2">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button
-                                            variant="outline"
-                                            className="h-11 px-4 rounded-xl border-border bg-card/40 hover:border-primary/40 hover:bg-primary/10 font-medium text-sm gap-2 transition-all"
-                                        >
-                                            <Filter className="w-4 h-4 text-muted-foreground" />
-                                            {filterPlatform || "All Platforms"}
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-48 rounded-xl">
-                                        <DropdownMenuItem onClick={() => setFilterPlatform(null)} className="rounded-lg cursor-pointer">
-                                            All Platforms
-                                        </DropdownMenuItem>
-                                        {platforms.map(p => (
-                                            <DropdownMenuItem key={p} onClick={() => setFilterPlatform(p)} className="rounded-lg cursor-pointer">
-                                                {p}
+                    <div className="flex-1 overflow-y-auto p-5 md:p-8">
+                        <div className="max-w-5xl mx-auto space-y-6">
+                            {/* Search & Filters Card */}
+                            <div className="surface-card rounded-xl p-3.5 flex flex-col sm:flex-row gap-2.5 w-full">
+                                <div className="relative flex-1">
+                                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                                    <Input
+                                        placeholder="Search notifications..."
+                                        className="pl-10 h-10 bg-background border-border rounded-lg focus-visible:ring-1 focus-visible:ring-primary/30 text-sm"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex gap-2">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button
+                                                variant="outline"
+                                                className="h-10 px-3.5 rounded-lg border-border bg-background font-medium text-xs gap-2"
+                                            >
+                                                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
+                                                {filterPlatform || "All Platforms"}
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" className="w-44">
+                                            <DropdownMenuItem onClick={() => setFilterPlatform(null)} className="text-xs cursor-pointer">
+                                                All Platforms
                                             </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    className="h-11 w-11 rounded-xl border-border bg-card/40 hover:border-primary/40 hover:bg-primary/10 transition-all shrink-0"
-                                    onClick={fetchNotifications}
-                                    title="Refresh"
-                                >
-                                    <Clock className="w-4 h-4" />
-                                </Button>
-                                {notifications.length > 0 && (
+                                            {platforms.map(p => (
+                                                <DropdownMenuItem key={p} onClick={() => setFilterPlatform(p)} className="text-xs cursor-pointer">
+                                                    {p}
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                     <Button
-                                        onClick={clearAll}
                                         variant="outline"
-                                        className="h-11 px-4 rounded-xl border-destructive/20 text-destructive hover:bg-destructive/10 hover:text-destructive text-xs font-semibold gap-1.5 transition-all shrink-0"
+                                        size="icon"
+                                        className="h-10 w-10 rounded-lg border-border bg-background shrink-0"
+                                        onClick={fetchNotifications}
+                                        title="Refresh"
                                     >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                        Clear all
+                                        <Clock className="w-4 h-4" />
                                     </Button>
+                                    {notifications.length > 0 && (
+                                        <Button
+                                            onClick={clearAll}
+                                            variant="outline"
+                                            className="h-10 px-3.5 rounded-lg border-destructive/25 text-destructive hover:bg-destructive/10 text-xs font-semibold gap-1.5 shrink-0"
+                                        >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            Clear all
+                                        </Button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Notifications List Card */}
+                            <div className="surface-card rounded-xl overflow-hidden">
+                                <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-muted/35">
+                                    <h2 className="text-[11px] font-mono font-semibold text-muted-foreground uppercase tracking-wider">
+                                        Activity Log
+                                    </h2>
+                                    <Badge variant="outline" className="font-mono text-[10px] tabular-nums bg-card border-border text-foreground">
+                                        {filteredNotifications.length} total
+                                    </Badge>
+                                </div>
+
+                                {isLoading ? (
+                                    <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+                                        <Clock className="w-6 h-6 animate-spin opacity-50 mb-3" />
+                                        <p className="text-xs font-medium">Loading notifications...</p>
+                                    </div>
+                                ) : filteredNotifications.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
+                                        <div className="w-10 h-10 rounded-lg bg-muted border border-border flex items-center justify-center mb-3 text-muted-foreground">
+                                            <Bell className="w-4 h-4" />
+                                        </div>
+                                        <p className="text-sm font-semibold text-foreground">No notifications found</p>
+                                        <p className="text-xs text-muted-foreground mt-1">Try adjusting your search or platform filter.</p>
+                                    </div>
+                                ) : (
+                                    <div className="divide-y divide-border">
+                                        {filteredNotifications.map((n) => (
+                                            <div
+                                                key={n.id}
+                                                className={cn(
+                                                    "group flex gap-3.5 items-start px-5 py-4 transition-colors hover:bg-muted/40",
+                                                    n.status === 'unread' && "bg-primary/[0.025]"
+                                                )}
+                                            >
+                                                <div className={cn(
+                                                    "w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5",
+                                                    n.type === 'success' ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" :
+                                                        n.type === 'warning' ? "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400" :
+                                                            n.type === 'error' ? "bg-destructive/10 border-destructive/20 text-destructive" :
+                                                                "bg-muted border-border text-muted-foreground"
+                                                )}>
+                                                    {n.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+                                                </div>
+
+                                                <div className="flex-1 min-w-0 space-y-1">
+                                                    <div className="flex items-center gap-2">
+                                                        {n.status === 'unread' && (
+                                                            <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                                                        )}
+                                                        <span className="font-semibold text-sm text-foreground line-clamp-1">
+                                                            {n.title}
+                                                        </span>
+                                                        <span className="text-[11px] font-mono text-muted-foreground shrink-0 ml-auto tabular-nums">
+                                                            {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                                                        </span>
+                                                    </div>
+
+                                                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                                                        {n.message}
+                                                    </p>
+
+                                                    <div className="flex items-center gap-2 pt-1">
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-muted/60 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                                                            {getPlatformIcon(n.platform)}
+                                                            {n.platform || 'system'}
+                                                        </span>
+                                                        <span className={cn(
+                                                            "inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-mono uppercase tracking-wider",
+                                                            n.type === 'success' ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20" :
+                                                                n.type === 'warning' ? "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20" :
+                                                                    n.type === 'error' ? "text-destructive bg-destructive/10 border-destructive/20" :
+                                                                        "text-muted-foreground bg-muted/60 border-border"
+                                                        )}>
+                                                            {n.type}
+                                                        </span>
+                                                    </div>
+                                                </div>
+
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity rounded-md shrink-0"
+                                                        >
+                                                            <MoreVertical className="h-3.5 w-3.5" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-40">
+                                                        <DropdownMenuItem onClick={() => markAsRead(n.id)} className="text-xs cursor-pointer gap-2">
+                                                            <Check className="w-3.5 h-3.5" />
+                                                            Mark as read
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem className="text-xs cursor-pointer gap-2 text-destructive focus:text-destructive">
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </div>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
-                        </div>
-
-                        {/* Notifications list section */}
-                        <div className="w-full space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-widest">System Logs</h2>
-                                <Badge className="bg-primary/15 text-primary border border-primary/20 rounded-full text-[10px] font-black uppercase tracking-widest px-2.5">
-                                    {filteredNotifications.length} Total
-                                </Badge>
-                            </div>
-
-                            {isLoading ? (
-                                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
-                                    <Clock className="w-10 h-10 animate-spin opacity-20 mb-4" />
-                                    <p className="text-sm">Loading your notifications...</p>
-                                </div>
-                            ) : filteredNotifications.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-border/40 rounded-2xl text-muted-foreground/50">
-                                    <Bell className="w-12 h-12 mb-3 stroke-1" />
-                                    <p className="font-medium">No notifications found</p>
-                                    <p className="text-sm mt-1">Try adjusting your search or filters.</p>
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-border/30">
-                                    {filteredNotifications.map((n) => (
-                                        <div
-                                            key={n.id}
-                                            className="group relative flex gap-3 items-center px-2 py-3 transition-all duration-150 hover:bg-muted/20 rounded-xl"
-                                        >
-                                            {/* Icon */}
-                                            <div className={cn(
-                                                "size-8 rounded-lg flex items-center justify-center shrink-0",
-                                                n.type === 'success' ? "bg-emerald-500/10 text-emerald-400" :
-                                                    n.type === 'warning' ? "bg-amber-500/10 text-amber-400" :
-                                                        n.type === 'error' ? "bg-red-500/10 text-red-400" :
-                                                            "bg-muted text-muted-foreground"
-                                            )}>
-                                                {n.type === 'success' ? <Check className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                                            </div>
-
-                                            {/* Content */}
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    {n.status === 'unread' && (
-                                                        <span className="size-1.5 rounded-full bg-primary shrink-0" />
-                                                    )}
-                                                    <span className="font-medium text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
-                                                        {n.title}
-                                                    </span>
-                                                    <span className="text-[10px] text-muted-foreground/40 shrink-0 ml-auto">
-                                                        {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
-                                                    </span>
-                                                </div>
-
-                                                <p className="text-xs text-muted-foreground/55 mt-0.5 line-clamp-1">
-                                                    {n.message}
-                                                </p>
-
-                                                <div className="flex items-center gap-1.5 mt-1">
-                                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider text-muted-foreground/60 bg-muted/50">
-                                                        {getPlatformIcon(n.platform)}
-                                                        {n.platform || 'system'}
-                                                    </span>
-                                                    <span className={cn(
-                                                        "inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider",
-                                                        n.type === 'success' ? "text-emerald-400 bg-emerald-500/8" :
-                                                            n.type === 'warning' ? "text-amber-400 bg-amber-500/8" :
-                                                                n.type === 'error' ? "text-red-400 bg-red-500/8" :
-                                                                    "text-muted-foreground/50 bg-muted/50"
-                                                    )}>
-                                                        {n.type}
-                                                    </span>
-                                                </div>
-                                            </div>
-
-                                            {/* Actions */}
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-muted rounded-lg shrink-0"
-                                                    >
-                                                        <MoreVertical className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="w-44 rounded-xl">
-                                                    <DropdownMenuItem onClick={() => markAsRead(n.id)} className="rounded-lg cursor-pointer gap-2">
-                                                        <Check className="w-4 h-4" />
-                                                        Mark as read
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem className="rounded-lg cursor-pointer gap-2 text-destructive focus:text-destructive focus:bg-destructive/10">
-                                                        <Trash2 className="w-4 h-4" />
-                                                        Delete
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
                         </div>
                     </div>
                 </main>

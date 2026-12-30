@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowUp, User, Bot, Loader2, Sparkles, Send } from "lucide-react";
+import { ArrowUp, User, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import ReactMarkdown from "react-markdown";
 import API_BASE_URL from "@/lib/api";
@@ -26,14 +25,13 @@ export function ChatInterface({ notes, videoTitle, embedded = false, promptToSen
         {
             id: '1',
             role: 'assistant',
-            content: `Hi! I've analyzed the video notes for **"${videoTitle || 'this video'}"**. I can help clarify any points or answer questions about the content. What would you like to know?`
+            content: `Notes loaded for **"${videoTitle || 'this video'}"**. Ask me to clarify a section, extract examples, or quiz you on the material.`
         }
     ]);
     const [input, setInput] = useState("");
     const [isLoading, setIsLoading] = useState(false);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll to bottom
     useEffect(() => {
         if (scrollAreaRef.current) {
             const scrollContainer = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
@@ -60,7 +58,7 @@ export function ChatInterface({ notes, videoTitle, embedded = false, promptToSen
             const token = localStorage.getItem("token");
             const response = await fetch(`${API_BASE_URL}/chat`, {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     ...(token && { 'Authorization': `Bearer ${token}` })
                 },
@@ -75,21 +73,18 @@ export function ChatInterface({ notes, videoTitle, embedded = false, promptToSen
 
             const data = await response.json();
 
-            const botMessage: Message = {
+            setMessages(prev => [...prev, {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
                 content: data.reply
-            };
-
-            setMessages(prev => [...prev, botMessage]);
+            }]);
         } catch (error) {
             console.error("Chat error:", error);
-            const errorMessage: Message = {
+            setMessages(prev => [...prev, {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: "Sorry, I encountered an error while processing your request. Please try again."
-            };
-            setMessages(prev => [...prev, errorMessage]);
+                content: "Could not reach the assistant right now. Please try again."
+            }]);
         } finally {
             setIsLoading(false);
         }
@@ -108,92 +103,74 @@ export function ChatInterface({ notes, videoTitle, embedded = false, promptToSen
 
     return (
         <div className={cn(
-            "flex flex-col animate-fade-in overflow-hidden relative bg-card/20",
-            embedded ? "h-full" : "h-[650px] mt-6 bg-card rounded-3xl border border-border/40 shadow-sm"
+            "flex flex-col overflow-hidden bg-background/40",
+            embedded ? "h-full" : "h-[640px] mt-6 surface-card rounded-xl"
         )}>
-            {/* Scroll Container */}
-            <ScrollArea ref={scrollAreaRef} className="flex-1 relative z-10 w-full">
-                <div className="pb-28 pt-4 space-y-4 px-3 sm:px-6">
+            <ScrollArea ref={scrollAreaRef} className="flex-1 w-full">
+                <div className="py-6 space-y-5 px-4 sm:px-6 max-w-3xl mx-auto">
                     {messages.map((msg) => (
                         <div
                             key={msg.id}
                             className={cn(
-                                "w-full flex",
+                                "flex gap-3",
                                 msg.role === 'user' ? 'justify-end' : 'justify-start'
                             )}
                         >
-                            <div className={cn(
-                                "flex gap-2.5 max-w-[92%] sm:max-w-2xl",
-                                msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'
-                            )}>
-                                {/* Compact Avatar */}
-                                <div className="shrink-0 mt-0.5 hidden sm:block">
-                                    {msg.role === 'user' ? (
-                                        <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                                            <User className="w-4 h-4" />
-                                        </div>
-                                    ) : (
-                                        <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                                            <Bot className="w-4 h-4" />
-                                        </div>
-                                    )}
+                            {msg.role === 'assistant' && (
+                                <div className="w-7 h-7 rounded-md bg-muted border border-border flex items-center justify-center text-foreground shrink-0 mt-0.5">
+                                    <Bot className="w-3.5 h-3.5" />
                                 </div>
+                            )}
 
-                                <div className="flex flex-col min-w-0">
-                                    {/* Role header (clean inline metadata) */}
-                                    <span className={cn(
-                                        "text-[9px] font-bold uppercase tracking-wider mb-1 px-1",
-                                        msg.role === 'user' ? 'text-primary self-end' : 'text-muted-foreground'
-                                    )}>
-                                        {msg.role === 'user' ? 'You' : 'ScriptMind Assistant'}
-                                    </span>
+                            <div className={cn(
+                                "flex flex-col min-w-0 max-w-[85%]",
+                                msg.role === 'user' ? "items-end" : "items-start"
+                            )}>
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1">
+                                    {msg.role === 'user' ? 'You' : 'Assistant'}
+                                </span>
 
-                                    {/* Text Box */}
+                                <div className={cn(
+                                    "rounded-xl px-4 py-2.5 text-sm leading-relaxed border",
+                                    msg.role === 'user'
+                                        ? "bg-foreground text-background border-foreground"
+                                        : "bg-card border-border text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                                )}>
                                     <div className={cn(
-                                        "rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed border shadow-sm transition-all duration-150",
+                                        "prose prose-sm max-w-none prose-p:leading-relaxed prose-pre:border prose-pre:border-border",
                                         msg.role === 'user'
-                                            ? "bg-primary text-primary-foreground border-transparent rounded-tr-sm"
-                                            : "bg-card border-border/50 rounded-tl-sm text-foreground"
+                                            ? "text-background prose-p:text-background prose-strong:text-background prose-code:text-background"
+                                            : "dark:prose-invert"
                                     )}>
-                                        <div className={cn(
-                                            "prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-black/10 dark:prose-pre:bg-white/5 prose-pre:border-none",
-                                            msg.role === 'user' && "prose-p:text-primary-foreground text-primary-foreground prose-strong:text-white prose-code:text-white"
-                                        )}>
-                                            <ReactMarkdown>{msg.content}</ReactMarkdown>
-                                        </div>
+                                        <ReactMarkdown>{msg.content}</ReactMarkdown>
                                     </div>
                                 </div>
                             </div>
+
+                            {msg.role === 'user' && (
+                                <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0 mt-0.5">
+                                    <User className="w-3.5 h-3.5" />
+                                </div>
+                            )}
                         </div>
                     ))}
 
-                    {/* Loader */}
                     {isLoading && (
-                        <div className="w-full flex justify-start">
-                            <div className="flex gap-2.5 flex-row max-w-[92%] sm:max-w-2xl">
-                                <div className="shrink-0 mt-0.5 hidden sm:block">
-                                    <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                                        <Bot className="w-4 h-4 animate-pulse" />
-                                    </div>
-                                </div>
-                                <div className="flex flex-col">
-                                    <span className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
-                                        Assistant
-                                    </span>
-                                    <div className="flex items-center gap-1.5 px-3.5 py-2.5 bg-card border border-border/40 rounded-2xl rounded-tl-sm">
-                                        <div className="w-1.5 h-1.5 rounded-full bg-primary/50 animate-bounce" style={{ animationDelay: '0ms' }} />
-                                        <div className="w-1.5 h-1.5 rounded-full bg-primary/50 animate-bounce" style={{ animationDelay: '150ms' }} />
-                                        <div className="w-1.5 h-1.5 rounded-full bg-primary/50 animate-bounce" style={{ animationDelay: '300ms' }} />
-                                    </div>
-                                </div>
+                        <div className="flex gap-3 justify-start">
+                            <div className="w-7 h-7 rounded-md bg-muted border border-border flex items-center justify-center text-foreground shrink-0 mt-0.5">
+                                <Bot className="w-3.5 h-3.5" />
+                            </div>
+                            <div className="bg-card border border-border rounded-xl px-4 py-3 flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:150ms]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60 animate-pulse [animation-delay:300ms]" />
                             </div>
                         </div>
                     )}
                 </div>
             </ScrollArea>
 
-            {/* Input Bar */}
-            <div className="shrink-0 border-t border-border/40 bg-card/60 backdrop-blur-md p-3 sm:p-4">
+            <div className="shrink-0 border-t border-border bg-card p-3 sm:p-4">
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
@@ -201,22 +178,22 @@ export function ChatInterface({ notes, videoTitle, embedded = false, promptToSen
                     }}
                     className="max-w-3xl mx-auto"
                 >
-                    <div className="relative flex items-center bg-card border border-border/50 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/40 rounded-2xl transition-all duration-150 p-1">
+                    <div className="flex items-center gap-2 bg-background border border-border focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-primary/10 rounded-lg p-1.5 transition-all">
                         <input
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder="Ask a question about this video..."
-                            className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-sm text-foreground h-10 px-3 placeholder:text-muted-foreground/45"
+                            placeholder="Ask a follow-up about these notes..."
+                            className="flex-1 bg-transparent border-none outline-none text-sm text-foreground h-9 px-2.5 placeholder:text-muted-foreground"
                             disabled={isLoading}
                         />
                         <Button
                             type="submit"
                             size="icon"
                             disabled={!input.trim() || isLoading}
-                            className="h-8 w-8 rounded-full transition-all duration-150 shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground shadow-md mr-1 hover:scale-105 active:scale-95 flex items-center justify-center"
+                            className="h-9 w-9 rounded-md shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground"
                         >
-                            <ArrowUp className="h-4 w-4 stroke-[3px]" />
+                            <ArrowUp className="h-4 w-4" />
                         </Button>
                     </div>
                 </form>

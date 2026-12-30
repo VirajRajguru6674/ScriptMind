@@ -18,7 +18,7 @@ interface NotesContextType {
     notes: string;
     isLoadingVideo: boolean;
     isLoadingNotes: boolean;
-    processVideo: (url: string) => Promise<void>;
+    processVideo: (url: string, manualTranscript?: string) => Promise<void>;
     loadHistoryItem: (item: any) => void;
     reset: () => void;
     setVideoInfo: (info: VideoInfo | null) => void;
@@ -50,7 +50,7 @@ export const NotesProvider = ({ children }: { children: ReactNode }) => {
         return null;
     };
 
-    const processVideo = async (url: string) => {
+    const processVideo = async (url: string, manualTranscript?: string) => {
         const videoId = extractVideoId(url);
         if (!videoId) {
             toast({ variant: "destructive", title: "Invalid URL", description: "Please enter a valid YouTube URL" });
@@ -80,7 +80,7 @@ export const NotesProvider = ({ children }: { children: ReactNode }) => {
             const response = await fetch(`${API_BASE_URL}/process-video`, {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ videoId })
+                body: JSON.stringify(manualTranscript ? { videoId, manualTranscript } : { videoId })
             }).catch((fetchError) => {
                 console.error('Fetch error:', fetchError);
                 throw new Error(`Network error: ${fetchError.message}. Please check your connection or if the server is offline.`);

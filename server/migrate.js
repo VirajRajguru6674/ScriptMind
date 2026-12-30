@@ -1,19 +1,10 @@
 const mysql = require('mysql2/promise');
 const fs = require('fs');
 const path = require('path');
-require('dotenv').config();
+const { getDbConfig } = require('./dbConfig');
 
 async function migrate() {
-    const connection = await mysql.createConnection({
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        port: process.env.DB_PORT || 3306,
-        multipleStatements: true,
-        ssl: process.env.DB_SSL === 'true' ? {
-            rejectUnauthorized: false
-        } : undefined
-    });
+    const connection = await mysql.createConnection(getDbConfig({ multipleStatements: true }));
 
     try {
         const schema = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');

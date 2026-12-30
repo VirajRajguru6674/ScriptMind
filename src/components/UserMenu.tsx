@@ -1,4 +1,4 @@
-import { LogOut, User as UserIcon, Settings, Shield } from "lucide-react";
+import { LogOut, Settings, Shield } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import {
@@ -23,25 +23,27 @@ export const UserMenu = () => {
 
     if (!isAuthenticated || !user) {
         return (
-            <div className="flex gap-2">
+            <div className="flex gap-1.5">
                 <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => navigate("/login")}
-                    className="text-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                    className="h-8 text-xs font-medium text-muted-foreground hover:text-foreground"
                 >
-                    Login
+                    Sign in
                 </Button>
                 <Button
                     size="sm"
                     onClick={() => navigate("/register")}
-                    className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground shadow-md border-0 transition-all"
+                    className="h-8 text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
                 >
-                    Sign Up
+                    Sign up
                 </Button>
             </div>
         );
     }
+
+    const plan = (user.plan || 'free').toLowerCase();
 
     return (
         <DropdownMenu>
@@ -49,38 +51,48 @@ export const UserMenu = () => {
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="flex items-center gap-2 hover:bg-white/5 transition-colors"
+                    className="flex items-center gap-2.5 h-9 px-2 rounded-lg hover:bg-sidebar-accent transition-colors min-w-0 max-w-[190px]"
                 >
-                    <Avatar className="w-8 h-8 border border-primary/20">
+                    <Avatar className="w-7 h-7 border border-border shrink-0">
                         <AvatarImage src={user.avatar_url} />
-                        <AvatarFallback className="bg-gradient-to-br from-primary to-primary/80 text-primary-foreground font-semibold text-sm">
+                        <AvatarFallback className="bg-foreground text-background font-semibold text-xs">
                             {user.username.charAt(0).toUpperCase()}
                         </AvatarFallback>
                     </Avatar>
-                    <span className="text-foreground font-medium hidden sm:inline">
-                        {user.username}
-                    </span>
+                    <div className="hidden sm:flex flex-col items-start min-w-0 leading-tight">
+                        <span className="text-xs font-semibold text-foreground truncate max-w-[120px]">
+                            {user.username}
+                        </span>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                            {plan}
+                        </span>
+                    </div>
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 bg-card/95 backdrop-blur-xl border-white/10">
+            <DropdownMenuContent align="start" side="top" className="w-56 bg-popover border border-border shadow-lg">
                 <DropdownMenuLabel className="font-normal">
                     <div className="flex flex-col space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-foreground truncate max-w-[120px]" title={user.username}>{user.username}</p>
-                            <div className={`text-[10px] px-1.5 py-0.5 rounded-full uppercase font-bold tracking-wider ${(user.plan || 'free') === 'expert' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30 shadow-[0_0_10px_rgba(168,85,247,0.2)]' :
-                                    (user.plan || 'free') === 'pro' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-                                        'bg-zinc-800 text-zinc-400 border border-white/10'
-                                }`}>
+                            <p className="text-sm font-semibold text-foreground truncate max-w-[130px]" title={user.username}>
+                                {user.username}
+                            </p>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono uppercase font-semibold border ${
+                                plan === 'expert'
+                                    ? 'bg-primary/10 text-primary border-primary/25'
+                                    : plan === 'pro'
+                                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
+                                        : 'bg-muted text-muted-foreground border-border'
+                            }`}>
                                 {user.plan || 'Free'}
-                            </div>
+                            </span>
                         </div>
-                        <p className="text-xs text-muted-foreground truncate max-w-[180px]" title={user.email}>{user.email}</p>
+                        <p className="text-xs text-muted-foreground truncate" title={user.email}>{user.email}</p>
                     </div>
                 </DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-white/10" />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                     onClick={() => navigate("/settings")}
-                    className="cursor-pointer focus:bg-white/5"
+                    className="cursor-pointer"
                 >
                     <Settings className="mr-2 h-4 w-4" />
                     <span>Settings</span>
@@ -88,19 +100,19 @@ export const UserMenu = () => {
                 {user.role === 'admin' && (
                     <DropdownMenuItem
                         onClick={() => navigate("/admin")}
-                        className="cursor-pointer focus:bg-white/5 text-purple-400"
+                        className="cursor-pointer text-primary focus:text-primary"
                     >
                         <Shield className="mr-2 h-4 w-4" />
-                        <span>Admin</span>
+                        <span>Admin Console</span>
                     </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator className="bg-white/10" />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                     onClick={handleLogout}
-                    className="cursor-pointer text-red-400 focus:text-red-400 focus:bg-red-500/10"
+                    className="cursor-pointer text-destructive focus:text-destructive"
                 >
                     <LogOut className="mr-2 h-4 w-4" />
-                    <span>Logout</span>
+                    <span>Sign out</span>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

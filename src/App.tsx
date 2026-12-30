@@ -21,6 +21,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 
 import Admin from "@/pages/Admin";
 import Organization from "@/pages/Organization";
+import { StudyBot } from "@/components/StudyBot";
 
 const queryClient = new QueryClient();
 
@@ -53,6 +54,7 @@ const App = () => (
                     {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                     <Route path="*" element={<NotFound />} />
                   </Routes>
+                  <StudyBot />
                 </NotesProvider>
               </AuthProvider>
             </BrowserRouter>
