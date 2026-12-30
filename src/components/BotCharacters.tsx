@@ -1,5 +1,5 @@
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, type Easing } from "framer-motion";
 import {
   BODY_TONES,
   DEFAULT_AVATAR_TRAITS,
@@ -142,7 +142,7 @@ export const BotCharacterSvg: React.FC<BotCharacterSvgProps> = ({
                   duration: 2.2,
                   repeat: Infinity,
                   times: [0, 0.16, 0.4, 0.5, 0.6, 0.82, 1],
-                  ease: ["easeOut", "easeIn", "easeOut", "easeIn", "easeOut", "easeInOut"],
+                  ease: ["easeOut", "easeIn", "easeOut", "easeIn", "easeOut", "easeInOut"] as Easing[],
                 }
               : isHappy
                 ? { duration: 0.45, ease: "easeOut" as const }
