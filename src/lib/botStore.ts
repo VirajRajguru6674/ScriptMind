@@ -1,10 +1,40 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type BotCharacterId = "sprout" | "cat" | "fox" | "panda" | "owl";
+export type BotCharacterId = "sprout" | "cat" | "fox" | "panda" | "owl" | "custom";
 export type BotBodyTone = "cream" | "peach" | "mint" | "sky" | "lavender" | "obsidian";
 export type BotChatStyle = "rounded" | "glass" | "sharp" | "brutalist";
 export type BotPosition = "bottom-right" | "bottom-left";
 export type BotSize = "sm" | "md" | "lg";
+export type BotHairStyle = "short" | "long" | "bob" | "curly" | "bun" | "ponytail";
+export type BotGlasses = "none" | "round" | "square";
+export type BotFacialHair = "none" | "stubble" | "beard";
+export type BotMotionId = "climb" | "jump" | "dance" | "walk" | "fall";
+
+export const BOT_MOTIONS: { id: BotMotionId; label: string }[] = [
+  { id: "climb", label: "Climb" },
+  { id: "jump", label: "Jump" },
+  { id: "dance", label: "Dance" },
+  { id: "walk", label: "Walk" },
+  { id: "fall", label: "Fall" },
+];
+
+export interface BotAvatarTraits {
+  skinHex: string;
+  hairColorHex: string;
+  outfitHex: string;
+  hairStyle: BotHairStyle;
+  glasses: BotGlasses;
+  facialHair: BotFacialHair;
+}
+
+export const DEFAULT_AVATAR_TRAITS: BotAvatarTraits = {
+  skinHex: "#D8A17B",
+  hairColorHex: "#231B17",
+  outfitHex: "#9E2A6B",
+  hairStyle: "long",
+  glasses: "none",
+  facialHair: "none",
+};
 
 export interface BotConfig {
   enabled: boolean;
@@ -17,6 +47,12 @@ export interface BotConfig {
   position: BotPosition;
   size: BotSize;
   voiceDefault: boolean;
+  /** Reference uploaded photo data URL */
+  customImage: string;
+  extractedAccent: string;
+  avatarTraits: BotAvatarTraits;
+  /** Selected movement combination (cycles through in order when multiple are active) */
+  motions: BotMotionId[];
 }
 
 export const BOT_CONFIG_KEY = "scriptmind-bot-config";
@@ -32,6 +68,10 @@ export const DEFAULT_BOT_CONFIG: BotConfig = {
   position: "bottom-right",
   size: "md",
   voiceDefault: false,
+  customImage: "",
+  extractedAccent: "",
+  avatarTraits: DEFAULT_AVATAR_TRAITS,
+  motions: [],
 };
 
 export const BODY_TONES: Record<
@@ -122,7 +162,13 @@ export function loadBotConfig(): BotConfig {
   try {
     const raw = localStorage.getItem(BOT_CONFIG_KEY);
     if (!raw) return DEFAULT_BOT_CONFIG;
-    return { ...DEFAULT_BOT_CONFIG, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_BOT_CONFIG,
+      ...parsed,
+      avatarTraits: { ...DEFAULT_AVATAR_TRAITS, ...(parsed.avatarTraits || {}) },
+      motions: Array.isArray(parsed.motions) ? parsed.motions : [],
+    };
   } catch {
     return DEFAULT_BOT_CONFIG;
   }

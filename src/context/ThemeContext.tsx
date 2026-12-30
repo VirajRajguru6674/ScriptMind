@@ -79,6 +79,84 @@ export const DEFAULT_DESIGN_CONFIG: DesignConfig = {
     customCss: "",
 };
 
+const VARIANT_ACCENTS: Record<ThemeVariant, string> = {
+    default: "#DC2626",
+    forest: "#16A34A",
+    sunset: "#EA580C",
+    ocean: "#0284C7",
+    golden: "#D97706",
+};
+
+function hslStringToHex(raw: string): string | null {
+    const m = (raw || "").trim().match(/^(-?\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%/);
+    if (!m) return null;
+    const h = ((parseFloat(m[1]) % 360) + 360) % 360;
+    const s = parseFloat(m[2]) / 100;
+    const l = parseFloat(m[3]) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m0 = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) [r, g, b] = [c, x, 0];
+    else if (h < 120) [r, g, b] = [x, c, 0];
+    else if (h < 180) [r, g, b] = [0, c, x];
+    else if (h < 240) [r, g, b] = [0, x, c];
+    else if (h < 300) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+    const toHex = (v: number) => Math.round((v + m0) * 255).toString(16).padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function buildFaviconSvgDataUrl(brand: BrandConfig, primaryHex: string, resolvedMode: "light" | "dark"): string {
+    const rgb = hexToRgb(primaryHex) || [13, 148, 136];
+    const luminance = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+    const contrastFg = luminance > 0.62 ? "#111827" : "#FFFFFF";
+    const isMinimal = brand.markShape === "minimal";
+    const isMono = brand.colorMode === "monochrome";
+
+    const bgFill = isMinimal
+        ? "none"
+        : isMono
+            ? resolvedMode === "dark" ? "#F8FAFC" : "#111827"
+            : primaryHex;
+    const glyphColor = isMinimal
+        ? isMono
+            ? resolvedMode === "dark" ? "#F8FAFC" : "#111827"
+            : primaryHex
+        : isMono
+            ? resolvedMode === "dark" ? "#111827" : "#FFFFFF"
+            : contrastFg;
+
+    const rx = brand.markShape === "circle" ? 32 : brand.markShape === "square" ? 6 : 16;
+    const initial = ((brand.name || "S").trim()[0] || "S").toUpperCase();
+
+    let glyph = "";
+    switch (brand.markStyle) {
+        case "nib":
+            glyph = `<path d="M18 14H46V50L32 41L18 50V14Z" fill="none" stroke="${glyphColor}" stroke-width="4.6" stroke-linejoin="round"/><path d="M27.5 23L38.5 29L27.5 35V23Z" fill="${glyphColor}"/>`;
+            break;
+        case "orbit":
+            glyph = `<circle cx="32" cy="32" r="19" fill="none" stroke="${glyphColor}" stroke-width="4.4" stroke-dasharray="84 36" stroke-linecap="round"/><circle cx="46" cy="18" r="4.8" fill="${glyphColor}"/><path d="M27.5 25L40 32L27.5 39V25Z" fill="${glyphColor}"/>`;
+            break;
+        case "bars":
+            glyph = `<rect x="13" y="22" width="6.8" height="20" rx="3.4" fill="${glyphColor}"/><rect x="24.5" y="13" width="6.8" height="38" rx="3.4" fill="${glyphColor}"/><rect x="36" y="19" width="6.8" height="26" rx="3.4" fill="${glyphColor}" opacity="0.78"/><rect x="47.5" y="27" width="5.5" height="10" rx="2.75" fill="${glyphColor}" opacity="0.5"/>`;
+            break;
+        case "monogram":
+            glyph = `<text x="32" y="43" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="36" font-weight="800" fill="${glyphColor}">${initial}</text>`;
+            break;
+        case "prism":
+        default:
+            glyph = `<rect x="13" y="13" width="38" height="38" rx="9" fill="none" stroke="${glyphColor}" stroke-width="4" opacity="0.38"/><path d="M26 22L43 32L26 42V22Z" fill="${glyphColor}"/>`;
+            break;
+    }
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${
+        isMinimal ? "" : `<rect width="64" height="64" rx="${rx}" fill="${bgFill}"/>`
+    }${glyph}</svg>`;
+
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 const HARMONY_ACCENTS = [
     "#DC2626", "#E11D48", "#EA580C", "#D97706", "#16A34A",
     "#0D9488", "#0284C7", "#2563EB", "#4F46E5", "#7C3AED",
@@ -298,6 +376,47 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         localStorage.setItem("theme-variant", variant);
         localStorage.setItem("theme-mode", mode);
     }, [variant, mode, design]);
+
+    // Sync browser tab favicon & title with active theme + brand logo settings
+    useEffect(() => {
+        const resolvedMode: "light" | "dark" =
+            mode === "system"
+                ? window.matchMedia("(prefers-color-scheme: dark)").matches
+                    ? "dark"
+                    : "light"
+                : mode;
+
+        const computedPrimary = hslStringToHex(
+            getComputedStyle(document.documentElement).getPropertyValue("--primary")
+        );
+        const primaryHex =
+            (design.useCustomAccent && hexToRgb(design.accentHex) ? design.accentHex : null) ||
+            computedPrimary ||
+            VARIANT_ACCENTS[variant] ||
+            "#0D9488";
+
+        const href = buildFaviconSvgDataUrl(brand, primaryHex, resolvedMode);
+
+        // Update all icon links cleanly so Chrome refreshes the tab logo immediately
+        document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]').forEach((el) => {
+            el.remove();
+        });
+        const iconLink = document.createElement("link");
+        iconLink.rel = "icon";
+        iconLink.type = "image/svg+xml";
+        iconLink.href = href;
+        document.head.appendChild(iconLink);
+
+        const brandTitle = (brand.name || "ScriptMind").trim() || "ScriptMind";
+        if (document.title.includes(" - ")) {
+            const prefix = document.title.split(" - ")[0].trim();
+            if (prefix && prefix !== brandTitle) {
+                document.title = `${prefix} - ${brandTitle}`;
+            }
+        } else {
+            document.title = `${brandTitle} - AI Video Intelligence`;
+        }
+    }, [variant, mode, design, brand]);
 
     useEffect(() => {
         try {

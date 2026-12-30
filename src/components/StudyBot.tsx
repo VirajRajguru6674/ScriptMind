@@ -13,7 +13,7 @@ import {
   Settings,
 } from "lucide-react";
 import { useNotes } from "@/context/NotesContext";
-import { useBotConfig } from "@/lib/botStore";
+import { useBotConfig, type BotMotionId } from "@/lib/botStore";
 import { BotCharacterSvg, type BotMood } from "@/components/BotCharacters";
 import API_BASE_URL from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -149,6 +149,7 @@ export const StudyBot: React.FC = () => {
   const [messages, setMessages] = useState<BotMessage[]>([]);
   const [typingId, setTypingId] = useState<string | null>(null);
   const [typedLength, setTypedLength] = useState(0);
+  const [motionIdx, setMotionIdx] = useState(0);
 
   const botRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
@@ -165,6 +166,19 @@ export const StudyBot: React.FC = () => {
   useEffect(() => {
     setVoiceOn(config.voiceDefault);
   }, [config.voiceDefault]);
+
+  const selectedMotions = config.motions || [];
+  useEffect(() => {
+    setMotionIdx(0);
+    if (selectedMotions.length <= 1) return;
+    const t = window.setInterval(() => {
+      setMotionIdx((i) => (i + 1) % selectedMotions.length);
+    }, 2600);
+    return () => window.clearInterval(t);
+  }, [selectedMotions.length, selectedMotions.join(",")]);
+
+  const activeMotion: BotMotionId | null =
+    selectedMotions.length > 0 ? selectedMotions[motionIdx % selectedMotions.length] : null;
 
   const isHidden = HIDDEN_PATHS.includes(location.pathname) || !config.enabled;
   const pageTips = getPageTips(location.pathname, botName);
@@ -606,6 +620,8 @@ export const StudyBot: React.FC = () => {
           eyeOffset={eyeOffset}
           blinking={blinking}
           spinning={spinning}
+          activeMotion={activeMotion}
+          avatarTraits={config.avatarTraits}
           uid="floating-bot"
         />
       </button>
