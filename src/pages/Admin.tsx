@@ -199,7 +199,7 @@ function exportUsersCsv(rows: UserData[]) {
 const SECTION_ORDER: AdminSection[] = ["users", "logs", "pricing", "announcements"];
 
 const Admin = () => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateUser } = useAuth();
   const { toast } = useToast();
 
   const [users, setUsers] = useState<UserData[]>([]);
@@ -340,6 +340,9 @@ const Admin = () => {
 
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, [field]: value } : u)));
       setSelectedUser((prev) => (prev && prev.id === userId ? { ...prev, [field]: value } : prev));
+      if (user && user.id === userId) {
+        updateUser({ [field]: value });
+      }
       toast({ title: "Saved", description: `Updated user ${field} to "${value}".` });
     } catch {
       toast({ variant: "destructive", title: "Update failed", description: `Could not update user ${field}.` });

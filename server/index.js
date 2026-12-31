@@ -1180,7 +1180,15 @@ app.get('/api/admin/users', authenticateToken, checkAdmin, async (req, res) => {
 app.put('/api/admin/users/:id', authenticateToken, checkAdmin, async (req, res) => {
     const { plan, role } = req.body;
     try {
-        await pool.execute('UPDATE users SET plan = ?, role = ? WHERE id = ?', [plan, role, req.params.id]);
+        const updates = [];
+        const values = [];
+        if (plan !== undefined) { updates.push('plan = ?'); values.push(plan); }
+        if (role !== undefined) { updates.push('role = ?'); values.push(role); }
+
+        if (updates.length === 0) return res.status(400).json({ error: 'Nothing to update' });
+
+        values.push(req.params.id);
+        await pool.execute(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, values);
         logAction(req.user.id, 'UPDATE_USER', { targetId: req.params.id, plan, role });
         res.json({ success: true });
     } catch (error) {
@@ -2202,6 +2210,84 @@ app.get('/api/video-formats', async (req, res) => {
         if (cookieData && cookieData.isTemp) {
             try { fs.unlinkSync(cookieData.path); } catch (e) { }
         }
+    }
+});
+
+const youtubeSearchCache = new Map();
+const YOUTUBE_SEARCH_CACHE_TTL = 5 * 60 * 1000;
+
+function decodeHtmlEntities(str = '') {
+    return str
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&#x27;/g, "'");
+}
+
+app.get('/api/youtube-search', async (req, res) => {
+    const query = String(req.query.q || '').trim();
+    const type = req.query.type === 'playlist' ? 'playlist' : 'video';
+    const maxResults = Math.min(Math.max(parseInt(req.query.maxResults, 10) || 6, 1), 10);
+
+    if (query.length < 2) {
+        return res.json({ results: [] });
+    }
+
+    const cacheKey = `${type}:${maxResults}:${query.toLowerCase()}`;
+    const cached = youtubeSearchCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < YOUTUBE_SEARCH_CACHE_TTL) {
+        return res.json({ results: cached.results, cached: true });
+    }
+
+    try {
+        const results = await executeWithRotation('YOUTUBE_API_KEY', async (key) => {
+            const searchRes = await axios.get('https://www.googleapis.com/youtube/v3/search', {
+                params: {
+                    part: 'snippet',
+                    q: query,
+                    type,
+                    maxResults,
+                    key,
+                },
+            });
+
+            return (searchRes.data.items || [])
+                .map((item) => {
+                    const id = type === 'playlist' ? item.id?.playlistId : item.id?.videoId;
+                    if (!id) return null;
+                    const snippet = item.snippet || {};
+                    const url =
+                        type === 'playlist'
+                            ? `https://www.youtube.com/playlist?list=${id}`
+                            : `https://www.youtube.com/watch?v=${id}`;
+
+                    return {
+                        id,
+                        type,
+                        title: decodeHtmlEntities(snippet.title || ''),
+                        channelTitle: decodeHtmlEntities(snippet.channelTitle || ''),
+                        thumbnail:
+                            snippet.thumbnails?.medium?.url ||
+                            snippet.thumbnails?.default?.url ||
+                            '',
+                        url,
+                    };
+                })
+                .filter(Boolean);
+        });
+
+        if (youtubeSearchCache.size >= 200) {
+            const oldestKey = youtubeSearchCache.keys().next().value;
+            youtubeSearchCache.delete(oldestKey);
+        }
+        youtubeSearchCache.set(cacheKey, { timestamp: Date.now(), results });
+
+        res.json({ results });
+    } catch (error) {
+        console.error('YouTube Search Error:', error.response?.data || error.message);
+        res.status(500).json({ error: 'Failed to search YouTube', results: [] });
     }
 });
 

@@ -32,102 +32,15 @@ const ASPECT_RATIO_CSS: Record<ShowcaseAspect, string | undefined> = {
 const GRAIN_BG =
   "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E\")";
 
-/** Original editorial Notes Preview Deck (default when no custom media is active) */
+/** Editorial Hero Image (default when no custom media is active) */
 export const NotesPreviewDeck: React.FC = () => (
-  <div className="w-full max-w-lg mx-auto lg:max-w-none space-y-3.5">
-    <div className="surface-card rounded-2xl overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/45">
-        <div className="flex items-center gap-2 min-w-0">
-          <FileText className="w-3.5 h-3.5 text-primary shrink-0" />
-          <span className="text-xs font-semibold text-foreground truncate">
-            System Design · Caching Fundamentals
-          </span>
-        </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-mono font-semibold shrink-0">
-          <Check className="w-3 h-3" />
-          READY
-        </span>
-      </div>
-      <div className="p-5 space-y-4">
-        <div className="space-y-2">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-            Key Takeaways
-          </p>
-          <p className="text-sm font-semibold text-foreground leading-snug">
-            Why read-through caching reduces tail latency under burst traffic
-          </p>
-          <ul className="space-y-2 pt-1">
-            {[
-              "Cache hits bypass database serialization and return in sub-5ms.",
-              "Pair short TTLs with jitter to prevent synchronized cache stampedes.",
-              "Invalidate on write for strict consistency; expire lazily for feeds.",
-            ].map((point, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed"
-              >
-                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-primary/80 shrink-0" />
-                <span>{point}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="pt-3 border-t border-border space-y-1">
-          <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-2">
-            Chapters
-          </p>
-          {sampleChapters.map((chapter) => (
-            <div
-              key={chapter.time}
-              className={cn(
-                "flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-xs border",
-                chapter.active
-                  ? "bg-muted/75 border-border text-foreground font-medium"
-                  : "border-transparent text-muted-foreground"
-              )}
-            >
-              <span className="truncate">{chapter.title}</span>
-              <span className="font-mono text-[10px] tabular-nums shrink-0 opacity-80">
-                {chapter.time}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-      <div className="surface-card rounded-xl p-4 space-y-2.5 border-t-2 border-t-primary">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-            <Layers className="w-3 h-3 text-primary" />
-            Flashcard 01/10
-          </span>
-          <span className="text-[10px] font-mono text-muted-foreground">Q</span>
-        </div>
-        <p className="text-xs font-semibold text-foreground leading-relaxed">
-          What prevents a thundering herd when a hot key expires?
-        </p>
-        <p className="text-[11px] text-muted-foreground pt-1 border-t border-border">
-          TTL jitter &amp; request coalescing.
-        </p>
-      </div>
-
-      <div className="surface-card rounded-xl p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
-            <MessageSquare className="w-3 h-3 text-foreground" />
-            Follow-up
-          </span>
-          <span className="text-[10px] font-mono text-muted-foreground">QA</span>
-        </div>
-        <p className="text-xs font-medium text-foreground bg-muted/70 border border-border rounded-lg px-2.5 py-2 leading-snug">
-          “Compare write-through vs. write-back in one line.”
-        </p>
-        <p className="text-[11px] text-muted-foreground leading-snug">
-          Write-through commits synchronously; write-back batches asynchronously for speed.
-        </p>
-      </div>
+  <div className="w-full max-w-lg mx-auto lg:max-w-none">
+    <div className="surface-card rounded-2xl overflow-hidden border border-border shadow-xl bg-[#101216]">
+      <img
+        src="/hero-preview.jpg"
+        alt="ScriptMind workspace preview — turning YouTube lectures into structured notes and flashcards"
+        className="w-full aspect-[4/3] object-cover block"
+      />
     </div>
   </div>
 );

@@ -1,6 +1,9 @@
-import { useState } from "react";
-import { Link2, ArrowRight, Loader2, ClipboardPaste } from "lucide-react";
+import { useState, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Link2, ArrowRight, Loader2, ClipboardPaste, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { KineticButton } from "@/components/ui/kinetic-button";
+import { YoutubeSearchDropdown, YoutubeSearchResult, looksLikeUrl } from "@/components/YoutubeSearchDropdown";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -21,12 +24,21 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
   const [url, setUrl] = useState("");
   const [manualTranscript, setManualTranscript] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (url.trim()) {
+    if (url.trim() && isValidYoutubeUrl(url)) {
+      setIsSearchOpen(false);
       onSubmit(url.trim());
     }
+  };
+
+  const handleSelectSuggestion = (item: YoutubeSearchResult) => {
+    setUrl(item.url);
+    setIsSearchOpen(false);
+    onSubmit(item.url);
   };
 
   const handleManualSubmit = () => {
@@ -44,37 +56,89 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
 
   return (
     <div className="w-full space-y-3">
-      <form onSubmit={handleSubmit} className="w-full">
+      <form onSubmit={handleSubmit} className="w-full relative">
         <div className="surface-card rounded-xl p-1.5 flex items-center gap-2 focus-within:border-foreground/30 focus-within:ring-2 focus-within:ring-primary/15 transition-all">
           <div className="pl-2.5 flex items-center shrink-0 text-muted-foreground">
-            <Link2 className="h-4 w-4" />
+            {url.trim() && !looksLikeUrl(url) ? (
+              <Search className="h-4 w-4 text-primary" />
+            ) : (
+              <Link2 className="h-4 w-4" />
+            )}
           </div>
           <input
-            type="url"
-            placeholder="https://youtube.com/watch?v=..."
+            ref={inputRef}
+            type="text"
+            placeholder="Search YouTube video or paste URL..."
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setIsSearchOpen(true);
+            }}
+            onFocus={() => setIsSearchOpen(true)}
+            onBlur={() => setTimeout(() => setIsSearchOpen(false), 120)}
             className="flex-1 h-10 bg-transparent border-0 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 focus:outline-none min-w-0"
             disabled={isLoading}
           />
-          <Button
+          {url && !isLoading && (
+            <button
+              type="button"
+              onClick={() => {
+                setUrl("");
+                setIsSearchOpen(false);
+                inputRef.current?.focus();
+              }}
+              className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+              aria-label="Clear input"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <KineticButton
             type="submit"
-            className="h-10 px-4 sm:px-5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm shrink-0 transition-colors flex items-center justify-center gap-2"
+            isLoading={isLoading}
+            className="h-10 min-w-[52px] sm:min-w-[162px] px-4 sm:px-5 shrink-0"
             disabled={isLoading || !url.trim() || !isValidYoutubeUrl(url)}
           >
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <span className="hidden sm:inline">Generate notes</span>
-                <span className="sm:hidden">Go</span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </>
-            )}
-          </Button>
+            <AnimatePresence mode="wait" initial={false}>
+              {isLoading ? (
+                <motion.span
+                  key="loading"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.16 }}
+                  className="inline-flex items-center gap-2"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="hidden sm:inline">Generating...</span>
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="idle"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.16 }}
+                  className="inline-flex items-center gap-2"
+                >
+                  <span className="hidden sm:inline">Generate notes</span>
+                  <span className="sm:hidden">Go</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </KineticButton>
         </div>
 
-        {url && !isValidYoutubeUrl(url) && (
+        <YoutubeSearchDropdown
+          query={url}
+          type="video"
+          isOpen={isSearchOpen && !isLoading}
+          onSelect={handleSelectSuggestion}
+          onClose={() => setIsSearchOpen(false)}
+        />
+
+        {url && looksLikeUrl(url) && !isValidYoutubeUrl(url) && (
           <p className="mt-1.5 text-xs font-medium text-destructive pl-1">
             Enter a valid YouTube watch, youtu.be, or embed URL.
           </p>
@@ -126,13 +190,14 @@ export function UrlInput({ onSubmit, isLoading }: UrlInputProps) {
                   className="min-h-[200px] resize-none text-sm"
                 />
               </div>
-              <Button
+              <KineticButton
                 onClick={handleManualSubmit}
-                className="w-full h-10 font-semibold"
+                className="w-full h-10"
                 disabled={!url.trim() || !manualTranscript.trim() || !isValidYoutubeUrl(url)}
               >
                 Generate Notes from Transcript
-              </Button>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </KineticButton>
             </div>
           </DialogContent>
         </Dialog>
